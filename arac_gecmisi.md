@@ -70,4 +70,5 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
 - 19:17: Konsol testi. Genel oturumda PSA servisleri `7F .. 11` döndü. 0100 isteğine 0x10 ve 0xA4 cevap verdi.
 - 19:22: Tam tarama başarılı. `ATKW0` ile hızlı başlatma OK, 8 PSA kodu ve 19 blok okundu. Rölanti değerleri yukarıdaki tabloda.
 - 19:25 ve 19:28: İki kısa kayıt boş kaldı (uygulama hatası: PSA oturumundan sonra standart sorgular cevapsız). Build-6 ve sonrasında düzeltildi.
+- 23:44: CAN testi (S0). ATSP6 (500 kbit/s, 11 bit), başlık 6A8 / cevap 688: `10C0` ve `21C0` → `CAN ERROR`. Soketin standart CAN pinlerinde (6/14) 500 kbit/s CAN görünmüyor; motor beynine sadece K-line'dan ulaşılıyor.
 - Ham dosyalar: `kayitlar/2026-12-17/`

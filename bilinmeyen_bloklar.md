@@ -41,7 +41,7 @@ FE bloğu PSA-RE'de "tedarikçi kimliği" olarak tanımlı. PSA-RE 7-9. baytlar�
 | FE | 13.10.2004 | **22.11.2006** (bayt 14-16: `16 0B 06`) | 2 | **636108** |
 | F1 | boş (hepsi FF) | | | |
 
-Yorum (güçlü tahmin): beyin 13 Ekim 2004'te fabrikada 568149 yazılımıyla programlanmış, **22 Kasım 2006'da bir kez yeniden programlanmış** ve 636108 yazılımına geçmiş (sayaç 1 → 2). Bu muhtemelen bir servis kampanyası ya da yazılım güncellemesi. F0 ilk kaydı, FE güncel kaydı tutuyor; F1 üçüncü kayıt için ayrılmış ve boş.
+Yorum (internet kaynaklarıyla büyük ölçüde doğrulandı, aşağıya bakın): beyin 13 Ekim 2004'te fabrikada 568149 yazılımıyla programlanmış, **22 Kasım 2006'da bir kez yeniden programlanmış** ve 636108 yazılımına geçmiş (sayaç 1 → 2). Bu muhtemelen bir servis kampanyası ya da yazılım güncellemesi. F0 ilk kaydı, FE güncel kaydı tutuyor; F1 üçüncü kayıt için ayrılmış ve boş.
 
 ## Değişmeyen bloklar
 
@@ -50,3 +50,17 @@ Yorum (güçlü tahmin): beyin 13 Ekim 2004'te fabrikada 568149 yazılımıyla p
 | 8A | `00 27 00 00 FF FF FF FF 00…` | Bilinmiyor. 0x27 = 39 bir sayaç olabilir; 5 okumada hiç değişmedi |
 | D1 | `01 01 00…` sonra 5 kez `199A / 1999`, sonra sıfırlar | `0x199A ÷ 0x10000 ≈ 0,1`: beş tane 0,1 değerinde katsayı, muhtemelen varsayılan değerde öğrenme/uyarlama katsayıları. PSA-RE'deki D1 tanımı (66 bayt, FAP katkı maddesi) bu beynin cevabına (36 bayt) uymuyor |
 | E1 | boş cevap (`61 E1`) | Blok var ama içeriği yok |
+
+## İnternet kaynaklarıyla kontrol (18.12.2026)
+
+C7, 8A ve D1 için internette yayımlanmış bir tanım bulunamadı; PSA-RE dışında SID803 blok yapısını açan herkese açık bir kaynak yok. Diğerleri:
+
+**FE / F0 (doğrulandı):**
+- frenchcarforum'daki "[2006] Peugeot 407 SW 2.0 HDi Cutting Out on Motorway" başlığında başka bir 407'nin SID803A beyninin FE cevabı var: `61FE 00000000 0430 010206 0289010A 010206 FE 00000001 622734`. Aynı yapı: 7-9. baytlarda tarih (01.02.2006), ikinci tarih aynı gün, sayaç 01, son 3 bayt yazılım numarası (araç programı onu "Reference 1: 622734" diye gösteriyor). O araç hiç yeniden programlanmamış: iki tarih aynı, sayaç 1. Bizimkinde ikinci tarih 22.11.2006 ve sayaç 2.
+- ludwig-v/arduino-psa-diag: KWP'de FE "ZI (tanımlama) bölgesi", son 6 karakter güncel kalibrasyon.
+- PSA'nın EP0939355 patenti: beynin belleğinde "güncelleme işlemlerinin geçmişini" tutan bir bölge tarif ediyor. F0 / F1'in bu geçmiş kayıtları olduğu yorumuyla uyumlu.
+- O dönemde 407'ler için motor beyni yazılımı güncelleyen geri çağırmalar vardı (ör. Avustralya PRA 2006/8484: 2005-2006 407, zor çalışma / stop etme / motor ışığı). Bizim aracın 2006 güncellemesinin hangi kampanya olduğu bilinmiyor.
+
+**C7 bayt 12 (rölanti regülasyonu):** Renault teşhis belgelerinde "Régulation ralenti ACTIVE" durumu ve marştan belli bir süre sonra devreye giren rölanti düzeltmesi tarif ediliyor; PSA HDi belgelerinde de rölanti regülasyonu ayrı bir fonksiyon. Bayrağın marştan ~13 sn sonra 1 olması bu yapıya uyuyor. Ad hâlâ tahmin.
+
+**C7 bayt 15 (marş sonrası faz):** Son ısıtma tahmini zayıfladı. Citroën'in SID803 eğitim belgesi dört kızdırma durumu sayıyor (marştan önce, marş sırasında, marştan sonra, düşük yükte veya dış istekle), ama başka üreticilerin belgelerinde son ısıtma genelde su 40-60 °C'nin altında çalışıyor; bizim marşta su 61 °C idi. Diğer aday: süreye bağlı bir "marş sonrası faz". Ayırt etme yolu: S17 soğuk marşında bayrak çok daha uzun (dakikalarca) 1 kalırsa son ısıtma, yine ~60 sn sürerse süreye bağlı faz.

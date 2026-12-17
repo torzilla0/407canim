@@ -61,3 +61,6 @@ adımlarında tek düğme ilgili işi yapar. Açıklama penceresine senaryo adı
 
 ## K-line adres taraması (build-24)
 "K-line adres taraması" düğmesi soketin K-line hattında (pin 7) motor beyni dışında cevap veren beyin arar. 15 adres sırayla denenir (0x10-0x13, 0x17-0x19, 0x28-0x2A, 0x40, 0x58, 0x60, 0xA4, 0xD0). Her adrese sadece hızlı başlatma ve okuma servisleri gider: `10 C0`, `10 81`, `21 80`, `1A 80`, `17 FF 00`. Sonuç `adresler_*.txt` dosyasına yazılır. Yaklaşık 3 dakika sürer. Kontak açık, motor kapalı yapılması önerilir.
+
+## CAN testi (build-26)
+"CAN testi" düğmesi adaptörün CAN pinlerinde (6/14) ne varsa onu dener. Önce 500 ve 250 kbit/s'de 6'şar saniye sadece dinler (`ATMA`), sonra PSA-RE'deki CAN kimlikleriyle 9 beyne okuma isteği gönderir (motor 6A8/688, BSI 752/652, ABS 6AD/68D, şanzıman 6A9/689, hava yastığı 744/644, klima 76D/66D, ekran 765/665, park sensörü 75D/65D, direksiyon pompası 6B5/695). Gönderilenler: `10 C0`, `81`, `21 80`, `17 FF 00`, motor için `21 C0`. Sonuç `can_testi_*.txt` dosyasına yazılır. Aracın 3/8 pinlerindeki DIAG CAN için pin değiştiren kabloyla kullanılır (araç 3 → adaptör 6, araç 8 → adaptör 14).

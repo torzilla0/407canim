@@ -130,6 +130,7 @@ public class MainActivity extends Activity {
         root.addView(button("Tam tarama (rapor + PSA)", v -> fullScan()));
         root.addView(button("Rehberli senaryo sec", v -> chooseGuide()));
         root.addView(button("K-line adres taramasi (sadece okuma, ~3 dk)", v -> addrScan()));
+        root.addView(button("CAN testi: dinle + beyinleri sor (sadece okuma, ~2 dk)", v -> canTest()));
 
         cbPsa = new CheckBox(this);
         cbPsa.setText("Kayitta PSA verilerini de oku (enjektor, turbo istenen/olculen, rail, FAP...)");
@@ -1083,6 +1084,97 @@ public class MainActivity extends Activity {
         }
         String r = b.toString().replaceAll("_+$", "");
         return r.length() > 40 ? r.substring(0, 40).replaceAll("_+$", "") : r;
+    }
+
+    // ---------------------------------------------------------------- CAN testi
+    // Adaptorun CAN pinlerine (6/14) ne bagliysa onu dener: aracin kendi 6/14'u ya da pin degistiren kabloyla 3/8 (DIAG CAN).
+    // 1) Sadece dinleme (ATMA): hatta akan mesajlar. 2) PSA-RE'deki CAN kimlikleriyle beyinlere okuma istekleri.
+
+    static final String[][] CAN_ECUS = {
+            {"Motor (CMM)", "6A8", "688"}, {"BSI", "752", "652"}, {"ABS/ESP", "6AD", "68D"},
+            {"Otomatik sanziman (BVA)", "6A9", "689"}, {"Hava yastigi", "744", "644"},
+            {"Klima", "76D", "66D"}, {"Ekran (EMF)", "765", "665"}, {"Park sensoru (AAS)", "75D", "65D"},
+            {"Direksiyon pompasi (DAE)", "6B5", "695"}};
+
+    private void canTest() {
+        if (elm == null) { toast("Once baglan"); return; }
+        if (logging) { toast("Once kaydi durdur"); return; }
+        final String tag = guideTag;
+        worker.execute(() -> {
+            Elm e = elm;
+            File f = new File(dir, "can_testi_" + stamp() + ".txt");
+            List<String> found = new ArrayList<>();
+            try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+                pw.println("CAN testi  " + new Date());
+                pw.println("Gonderilen istekler: 10C0, 81, 2180, 17FF00, 21C0 (sadece okuma/oturum)");
+                e.cmd("ATPC");
+                e.cmd("ATD");
+                e.cmd("ATE0");
+                e.cmd("ATS0");
+                e.cmd("ATH1");
+                e.cmd("ATCAF1");
+                // 1) dinleme
+                for (String[] sp : new String[][]{{"6", "500 kbit/s"}, {"8", "250 kbit/s"}}) {
+                    setStatus("CAN testi: " + sp[1] + " dinleniyor (6 sn)...");
+                    e.cmd("ATSP" + sp[0]);
+                    e.cmd("ATCRA");
+                    String m = e.cmd("ATMA", 6000);
+                    e.cmd(" ", 2000);   // dinlemeyi durdur
+                    Set<String> ids = new TreeSet<>();
+                    int lines = 0;
+                    for (String l : m.split("\n")) {
+                        String t = l.trim().replace(" ", "");
+                        if (t.matches("[0-9A-F]{3}[0-9A-F]{2,16}")) { ids.add(t.substring(0, 3)); lines++; }
+                    }
+                    pw.println("\n== Dinleme " + sp[1] + " ==");
+                    pw.println("Mesaj: " + lines + ", farkli kimlik: " + ids.size() + " " + ids);
+                    String[] all = m.split("\n");
+                    for (int k = 0; k < Math.min(all.length, 200); k++) pw.println("  " + all[k].trim());
+                    log("CAN " + sp[1] + " dinleme: " + lines + " mesaj, " + ids.size() + " kimlik");
+                }
+                // 2) beyinlere okuma istekleri (500 kbit/s)
+                e.cmd("ATSP6");
+                int i = 0;
+                for (String[] ecu : CAN_ECUS) {
+                    i++;
+                    setStatus("CAN testi " + i + "/" + CAN_ECUS.length + ": " + ecu[0] + " (bulunan: " + found + ")");
+                    pw.println("\n-- " + ecu[0] + "  istek " + ecu[1] + " / cevap " + ecu[2] + " --");
+                    e.cmd("ATSH" + ecu[1]);
+                    e.cmd("ATCRA" + ecu[2]);
+                    e.cmd("ATFCSH" + ecu[1]);
+                    e.cmd("ATFCSD300000");
+                    e.cmd("ATFCSM1");
+                    boolean alive = false;
+                    String[] cmds = ecu[1].equals("6A8")
+                            ? new String[]{"10C0", "81", "2180", "17FF00", "21C0"}
+                            : new String[]{"10C0", "81", "2180", "17FF00"};
+                    for (String c : cmds) {
+                        String r = e.cmd(c, 3000);
+                        pw.println(c + " -> " + r.replace("\n", " | "));
+                        String h = r.replace(" ", "").toUpperCase(Locale.US);
+                        if (h.contains(ecu[2]) || h.matches("(?s).*\\b(50|C1|61|57|7F)[0-9A-F]{2,}.*")) alive = true;
+                        if (c.equals("81") && !alive) break;   // oturum hic acilmadiysa devam etme
+                        if (h.contains("CANERROR")) break;
+                    }
+                    String v = alive ? "CEVAP VERDI" : "cevap yok";
+                    pw.println("Sonuc: " + v);
+                    log(ecu[0] + ": " + v);
+                    if (alive) found.add(ecu[0]);
+                }
+                pw.println("\n== Ozet ==\nCevap veren beyinler: " + (found.isEmpty() ? "yok" : found.toString()));
+                e.cmd("ATH0");
+                e.cmd("ATCRA");
+                e.cmd("ATD");
+                setStatus("Standart moda donuluyor...");
+                initGeneric(false);
+                psaHeader = null;
+                psaSession = null;
+                setStatus("CAN testi bitti: " + (found.isEmpty() ? "cevap veren yok" : found) + " | " + f.getName());
+                askDescription(f, "CAN testi", tag);
+            } catch (IOException ex) {
+                setStatus("CAN testi hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
+            }
+        });
     }
 
     // ---------------------------------------------------------------- K-line adres taramasi

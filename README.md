@@ -49,12 +49,12 @@ Elle komut gondermek icin (ornek: `ATRV`, `0105`, `ATSH8110F1`, `10C0`, `21A0`).
 
 Uygulama sadece okuma yapar; tek istisna "Turbo vakum valfi testi" düğmesidir. Bu düğme onay alındıktan sonra, araç dururken ve motor kapalıyken ya da rölantideyken, motor beynine `30 70 07` (turbo basınç valfi, kısa süreli ayar) gönderir, 15 sn boyunca turbo verilerini kaydeder ve her durumda `30 70 00` ile kontrolü beyne geri verir. Sonuçlar `turbo_testi_*.csv` dosyasına yazılır. Konsoldan `30` ile başlayan komutlar hâlâ engellidir.
 
-## Telefon sensörleri (build-19)
+## Telefon sensörleri (build-20)
 "Kayda telefon sensörlerini ekle" işaretliyse sürüş CSV'sinin sonuna şu kolonlar eklenir:
 `gps_enlem, gps_boylam, gps_hiz_kmh, gps_rakim_m, gps_yon_derece, gps_dogruluk_m, gps_yas_sn` (GPS, konum izni gerekir),
 `ivme_x, ivme_y, ivme_z, ivme_ort_ms2, ivme_max_ms2` (iki satır arasındaki ortalama, yerçekimi çıkarılmış ivme; telefonun eksenleri),
 `telefon_basinc_hpa` (telefonda barometre varsa). İzin verilmezse GPS kolonları boş kalır, kayıt yine çalışır.
 
-## Rehberli senaryolar (build-19)
+## Rehberli senaryolar (build-20)
 "Rehberli senaryo seç" ile senaryolar.md'deki S1–S8, S11, S13 adım adım ekranda gösterilir. Bağlan / tarama / kayıt
 adımlarında tek düğme ilgili işi yapar. Açıklama penceresine senaryo adı (ör. "S8 3 vites tam gaz") hazır yazılır.

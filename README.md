@@ -1,0 +1,45 @@
+# OBD Kayit (Peugeot 407 2.0 HDi)
+
+Android uygulamasi. Klasik Bluetooth ELM327 ile araçtan alabildigi her veriyi okur, dosyaya yazar, dosyalari Claude'a paylasmani saglar. **Sadece okuma yapar**: ariza kodu silme, beyne yazma, kodlama ve guvenlik erisimi komutlari kodda engellidir.
+
+## APK'yi derlemek (bilgisayar gerekmez)
+
+1. GitHub'da yeni bir repo ac, bu klasordeki her seyi (gizli `.github` klasoru dahil) yukle.
+2. Repo'da **Actions** sekmesine gir. "APK derle" otomatik calisir (calismazsa "Run workflow" de).
+3. Yesil tik gelince calismaya tikla, en altta **Artifacts > OBDKayit-apk** dosyasini indir.
+4. Zip'in icindeki `app-debug.apk`'yi telefona kur ("bilinmeyen kaynaklar" izni isteyecek).
+
+Derleme hata verirse kirmizi adimdaki log'u kopyalayip Claude'a gonder.
+
+## Kullanim
+
+1. Telefon Ayarlar > Bluetooth'tan ELM327'yi eslestir (PIN genelde `1234` ya da `0000`).
+2. ELM327'yi araca tak, **kontagi ac** (tarama icin motor calismasa da olur).
+3. Uygulamada: **Cihaz sec > Baglan**
+4. **Tam tarama**: 3-6 dk surer. Desteklenen tum standart veriler, arac kimligi, ariza kodlari, donmus kare ve PSA'ya ozel KWP okuma taramasi (`21 00..FF`, `1A`, `18`). Sonuc: `rapor_*.txt`
+5. **Kaydi baslat**: Surus boyunca desteklenen tum PID'leri `surus_*.csv`'ye yazar. Tam taramadan sonra "PSA verilerini de oku" kutusunu isaretlersen bulunan PSA tanimlayicilarini da ham olarak kaydeder (kayit yavaslar).
+6. **Dosyalari paylas**: Dosyalari sec, paylas menusunden Claude'u sec.
+
+## PSA'ya ozel veriler (Siemens SID803)
+
+Uygulama SID803 motor beyninin 179 parametresini isimleri, birimleri ve formulleriyle okur: enjektor debi duzeltmeleri, istenen/olculen turbo basinci, istenen/olculen rail basinci, istenen/olculen hava debisi, FAP is yuku ve fark basinci, katki miktari, klima basinci, fan, termostat bypass vb. Ariza kodlari (`17 FF 00`) SID803'e ozel aciklamalariyla cozulur.
+
+Tanimlar [prototux/PSA-RE](https://github.com/prototux/PSA-RE) projesinden (Apache License 2.0, `diag/AEE2004.full/CMM/HDI_SID803`) uretilmistir: `Sid803Data.java`.
+
+## Olusan dosyalar
+
+| Dosya | Icerik |
+|---|---|
+| `rapor_*.txt` | Tam tarama sonucu |
+| `surus_*.csv` | Surus kaydi |
+| `iletisim_*.txt` | ELM327 ile giden/gelen her komut (hata ayiklama ve tersine muhendislik icin) |
+
+## Iyi bir kayit icin
+
+- Motor soguk: rolantide 2-3 dk
+- Isindiktan sonra: 3. viteste dusuk devirden tam gaza birkac cekis
+- Sabit hizda birkac dakika
+
+## Konsol
+
+Elle komut gondermek icin (ornek: `ATRV`, `0105`, `ATSH8110F1`, `10C0`, `21A0`). Engelli servisler: `04`, `14` (kod silme), `11` (reset), `27` (guvenlik), `2E`, `2F`, `30`, `31`, `34`-`37`, `3B`, `3D` (yazma/kontrol), `1002` (programlama), `ATPP`.

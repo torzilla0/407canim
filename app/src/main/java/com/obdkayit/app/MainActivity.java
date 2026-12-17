@@ -1,0 +1,658 @@
+package com.obdkayit.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.Writer;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+
+    private static final String BT_CONNECT = "android.permission.BLUETOOTH_CONNECT";
+    /** Kayitta atlanan PID'ler: bitmap'ler ve surus sirasinda degismeyen durum bilgileri. */
+    private static final Set<Integer> SKIP_IN_LOG = new HashSet<>(Arrays.asList(
+            0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0,
+            0x01, 0x02, 0x03, 0x12, 0x13, 0x1C, 0x1D, 0x1E, 0x41, 0x51, 0x65));
+    /** PSA verisiyle birlikte kayitta okunan standart PID'ler. */
+    private static final Set<Integer> LOG_WITH_PSA = new HashSet<>(Arrays.asList(
+            0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x10, 0x11));
+
+    private TextView status, live, logView;
+    private Button bDevice, bLog;
+    private CheckBox cbPsa;
+    private EditText consoleIn;
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ArrayDeque<String> logLines = new ArrayDeque<>();
+
+    private BluetoothDevice device;
+    private volatile Elm elm;
+    private volatile boolean logging = false;
+    private File dir;
+    private Writer traffic;
+
+    // Arac bilgisi
+    private final Set<Integer> supported = new TreeSet<>();
+    private boolean isCan = false;
+    private String protocolNum = "0";
+    // PSA taramasinin buldugu calisan ayarlar
+    private String psaHeader = null;
+    private String psaRespFilter = null;
+    private String psaSession = null;
+    private final List<String> psaIds = new ArrayList<>();
+
+    // ---------------------------------------------------------------- arayuz
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        dir = getExternalFilesDir(null);
+        if (dir == null) dir = getFilesDir();
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(14);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("OBD Kayit - Peugeot 407");
+        title.setTextSize(22);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        status = new TextView(this);
+        status.setText("1) Cihaz sec  2) Baglan  3) Tam tarama  4) Kayit");
+        status.setPadding(0, dp(6), 0, dp(6));
+        root.addView(status);
+
+        bDevice = button("Cihaz sec", v -> chooseDevice());
+        root.addView(bDevice);
+        root.addView(button("Baglan", v -> connect()));
+        root.addView(button("Tam tarama (rapor + PSA)", v -> fullScan()));
+
+        cbPsa = new CheckBox(this);
+        cbPsa.setText("Kayitta PSA verilerini de oku (enjektor, turbo istenen/olculen, rail, FAP...)");
+        cbPsa.setChecked(true);
+        root.addView(cbPsa);
+
+        bLog = button("Kaydi baslat", v -> toggleLogging());
+        root.addView(bLog);
+
+        live = new TextView(this);
+        live.setTextSize(18);
+        live.setTypeface(Typeface.MONOSPACE);
+        live.setPadding(0, dp(8), 0, dp(8));
+        root.addView(live);
+
+        root.addView(button("Dosyalari paylas", v -> shareFiles()));
+
+        TextView ct = new TextView(this);
+        ct.setText("Komut konsolu (sadece okuma; yazma komutlari engellenir)");
+        ct.setPadding(0, dp(12), 0, 0);
+        root.addView(ct);
+        consoleIn = new EditText(this);
+        consoleIn.setHint("orn. ATRV, 0105, ATSH8110F1, 21A0");
+        consoleIn.setSingleLine(true);
+        consoleIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        root.addView(consoleIn);
+        root.addView(button("Gonder", v -> sendConsole()));
+
+        logView = new TextView(this);
+        logView.setTypeface(Typeface.MONOSPACE);
+        logView.setTextSize(12);
+        logView.setPadding(0, dp(10), 0, 0);
+        root.addView(logView);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(root);
+        setContentView(sv);
+
+        hasBtPermission();
+    }
+
+    @Override
+    protected void onDestroy() {
+        logging = false;
+        Elm e = elm;
+        if (e != null) e.close();
+        worker.shutdownNow();
+        closeTraffic();
+        super.onDestroy();
+    }
+
+    private Button button(String text, android.view.View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
+    }
+
+    private void log(String s) {
+        runOnUiThread(() -> {
+            logLines.addLast(s);
+            while (logLines.size() > 150) logLines.removeFirst();
+            StringBuilder sb = new StringBuilder();
+            for (String l : logLines) sb.append(l).append('\n');
+            logView.setText(sb.toString());
+        });
+    }
+
+    private void setStatus(String s) {
+        runOnUiThread(() -> status.setText(s));
+        log("# " + s);
+    }
+
+    private void toast(String s) {
+        runOnUiThread(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());
+    }
+
+    private static String stamp() {
+        return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+    }
+
+    // ---------------------------------------------------------------- Bluetooth
+
+    private boolean hasBtPermission() {
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(BT_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{BT_CONNECT}, 1);
+            return false;
+        }
+        return true;
+    }
+
+    private void chooseDevice() {
+        if (!hasBtPermission()) return;
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null) { toast("Bu telefonda Bluetooth yok"); return; }
+        if (!ad.isEnabled()) { toast("Once Bluetooth'u ac"); return; }
+        try {
+            final List<BluetoothDevice> list = new ArrayList<>(ad.getBondedDevices());
+            if (list.isEmpty()) {
+                toast("Eslesmis cihaz yok. Ayarlar > Bluetooth'tan ELM327'yi eslestir (PIN genelde 1234)");
+                return;
+            }
+            String[] names = new String[list.size()];
+            for (int i = 0; i < list.size(); i++) {
+                String n = list.get(i).getName();
+                names[i] = (n == null ? "?" : n) + "  " + list.get(i).getAddress();
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("ELM327'yi sec")
+                    .setItems(names, (d, which) -> {
+                        device = list.get(which);
+                        bDevice.setText("Cihaz: " + names[which]);
+                    })
+                    .show();
+        } catch (SecurityException e) {
+            toast("Bluetooth izni gerekli");
+        }
+    }
+
+    private void connect() {
+        if (device == null) { toast("Once cihaz sec"); return; }
+        if (!hasBtPermission()) return;
+        if (logging) { toast("Once kaydi durdur"); return; }
+        worker.execute(() -> {
+            try {
+                Elm old = elm;
+                if (old != null) old.close();
+                elm = null;
+                setStatus("ELM327'ye baglaniliyor...");
+                Elm e = Elm.connect(device);
+                closeTraffic();
+                traffic = new FileWriter(new File(dir, "iletisim_" + stamp() + ".txt"));
+                e.setTraffic(traffic);
+                elm = e;
+                initGeneric(true);
+            } catch (SecurityException e) {
+                setStatus("Bluetooth izni yok");
+            } catch (IOException e) {
+                elm = null;
+                setStatus("Baglanti hatasi: " + e.getMessage());
+            }
+        });
+    }
+
+    private void closeTraffic() {
+        if (traffic != null) {
+            try { traffic.close(); } catch (IOException ignored) { }
+            traffic = null;
+        }
+    }
+
+    /** ELM327'yi standart OBD2 icin hazirlar. first=true ise protokolu otomatik bulur. */
+    private void initGeneric(boolean first) throws IOException {
+        Elm e = elm;
+        if (e == null) throw new IOException("Bagli degil");
+        if (first) {
+            String ver = e.cmd("ATZ", 5000);
+            log("ELM: " + ver.replace("\n", " "));
+        } else {
+            e.cmd("ATD", 3000);
+        }
+        e.cmd("ATE0");
+        e.cmd("ATL0");
+        e.cmd("ATS0");
+        e.cmd("ATH0");
+        e.cmd("ATAT1");
+        e.cmd(first ? "ATSP0" : "ATSP" + protocolNum);
+        if (first) setStatus("Araca baglaniliyor (protokol araniyor, 10-20 sn)...");
+        String r = e.cmd("0100", 20000);
+        if (first) {
+            String dpn = e.cmd("ATDPN").trim();
+            if (dpn.length() >= 2 && dpn.charAt(0) == 'A') dpn = dpn.substring(1);   // "A5" = otomatik bulunan 5
+            protocolNum = (!dpn.isEmpty() && "123456789ABC".indexOf(dpn.charAt(0)) >= 0)
+                    ? dpn.substring(0, 1) : "0";
+            isCan = "6789".indexOf(protocolNum.charAt(0)) >= 0;
+            String dp = e.cmd("ATDP");
+            String v = e.cmd("ATRV");
+            if (Obd.payload(r, "4100") == null) {
+                setStatus("ELM327 bagli ama arac cevap vermedi. Kontak acik mi? Cevap: "
+                        + r.replace("\n", " "));
+            } else {
+                setStatus("BAGLANDI | " + dp + " | voltaj " + v);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- tam tarama
+
+    private void fullScan() {
+        if (elm == null) { toast("Once baglan"); return; }
+        if (logging) { toast("Once kaydi durdur"); return; }
+        worker.execute(() -> {
+            File f = new File(dir, "rapor_" + stamp() + ".txt");
+            try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+                Elm e = elm;
+                pw.println("OBD Kayit tam tarama  " + new Date());
+                pw.println("Cihaz: " + (device != null ? device.getAddress() : "?"));
+
+                setStatus("Tarama: adaptor bilgisi...");
+                pw.println("\n== Adaptor ==");
+                for (String c : new String[]{"ATI", "AT@1", "ATDP", "ATDPN", "ATRV"}) {
+                    pw.println(c + " -> " + e.cmd(c).replace("\n", " | "));
+                }
+
+                setStatus("Tarama: desteklenen PID'ler...");
+                pw.println("\n== Desteklenen PID'ler (mod 01) ==");
+                supported.clear();
+                for (int base = 0; base <= 0xE0; base += 0x20) {
+                    String r = e.cmd(String.format(Locale.US, "01%02X", base), 6000);
+                    pw.println(String.format(Locale.US, "01%02X -> ", base) + r.replace("\n", " | "));
+                    if (!Obd.addSupported(r, base, supported)) break;
+                }
+                StringBuilder sl = new StringBuilder();
+                for (int p : supported) sl.append(String.format(Locale.US, "%02X ", p));
+                pw.println("Destekli: " + sl);
+
+                setStatus("Tarama: " + supported.size() + " PID okunuyor...");
+                pw.println("\n== Anlik degerler ==");
+                for (int p : supported) {
+                    String hx = String.format(Locale.US, "%02X", p);
+                    String r = e.cmd("01" + hx);
+                    int[] b = Obd.payload(r, "41" + hx);
+                    pw.println(Obd.name(p) + " = " + Obd.decode(p, b) + "   [" + r.replace("\n", " | ") + "]");
+                }
+
+                setStatus("Tarama: arac kimligi (mod 09)...");
+                pw.println("\n== Arac kimligi (mod 09) ==");
+                for (String c : new String[]{"0900", "0902", "0904", "0906", "090A"}) {
+                    String r = e.cmd(c, 6000);
+                    pw.println(c + " -> " + r.replace("\n", " | ") + "   ascii: " + Obd.ascii(r));
+                }
+
+                setStatus("Tarama: ariza kodlari...");
+                pw.println("\n== Ariza kodlari ==");
+                String[][] modes = {{"03", "43", "Kayitli"}, {"07", "47", "Bekleyen"}, {"0A", "4A", "Kalici"}};
+                for (String[] m : modes) {
+                    String r = e.cmd(m[0], 6000);
+                    List<String> codes = Obd.dtcs(r, m[1], isCan);
+                    pw.println(m[2] + ": " + (codes.isEmpty() ? "yok" : codes) + "   [" + r.replace("\n", " | ") + "]");
+                    log(m[2] + " kodlar: " + (codes.isEmpty() ? "yok" : codes.toString()));
+                }
+
+                pw.println("\n== Donmus kare (mod 02) ==");
+                pw.println("020200 -> " + e.cmd("020200").replace("\n", " | "));
+                for (int p : new int[]{0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x22, 0x23}) {
+                    if (!supported.contains(p)) continue;
+                    String hx = String.format(Locale.US, "%02X", p);
+                    String r = e.cmd("02" + hx + "00");
+                    pw.println(Obd.name(p) + " = " + Obd.decode(p, Obd.payload(r, "42" + hx + "00"))
+                            + "   [" + r.replace("\n", " | ") + "]");
+                }
+                pw.flush();
+
+                psaScan(e, pw);
+
+                setStatus("Standart moda donuluyor...");
+                initGeneric(false);
+                setStatus("Tarama bitti: " + f.getName() + " | PSA: " + psaIds.size() + " tanimlayici");
+            } catch (IOException ex) {
+                setStatus("Tarama hatasi: " + ex.getMessage() + " (yarim rapor: " + f.getName() + ")");
+            }
+        });
+    }
+
+    /** PSA'ya ozel KWP2000 okuma taramasi. Sadece okuma servisleri (10 oturum, 1A, 18, 21, 3E). */
+    private void psaScan(Elm e, PrintWriter pw) throws IOException {
+        pw.println("\n== PSA KWP taramasi (sadece okuma) ==");
+        psaHeader = null;
+        psaRespFilter = null;
+        psaSession = null;
+        psaIds.clear();
+
+        String[][] targets = isCan
+                ? new String[][]{{"6A8", "688"}, {"7E0", "7E8"}}
+                : new String[][]{{"8110F1", null}, {"8111F1", null}, {"8112F1", null}};
+
+        for (String[] t : targets) {
+            setStatus("PSA: " + t[0] + " adresi deneniyor...");
+            pw.println("\n-- Baslik " + t[0] + " --");
+            e.cmd("ATSH" + t[0]);
+            if (isCan) {
+                e.cmd("ATCRA" + t[1]);
+                e.cmd("ATFCSH" + t[0]);
+                e.cmd("ATFCSD300000");
+                e.cmd("ATFCSM1");
+            } else {
+                e.cmd("ATPC");   // protokolu kapat, yeni baslikla yeniden init olsun
+            }
+            String session = null;
+            for (String s : new String[]{"10C0", "1081"}) {
+                String r = e.cmd(s, 6000);
+                pw.println(s + " -> " + r.replace("\n", " | "));
+                if (Obd.rawMatch(r, "50") != null) { session = s; break; }
+            }
+            boolean alive = session != null;
+            for (String c : new String[]{"1A80", "2180"}) {
+                String r = e.cmd(c, 5000);
+                pw.println(c + " -> " + r.replace("\n", " | "));
+                if (!Obd.dataLines(r).isEmpty()) alive = true;
+            }
+            if (!alive) continue;
+
+            psaHeader = t[0];
+            psaRespFilter = t[1];
+            psaSession = session;
+            log("PSA beyin cevap verdi: " + t[0] + " oturum " + session);
+
+            setStatus("PSA ariza kodlari okunuyor...");
+            pw.println("\n-- Ariza kodlari (17 FF 00) --");
+            String dr = e.cmd("17FF00", 6000);
+            List<String> psaCodes = Sid803.parseDtcs(dr);
+            if (psaCodes.isEmpty()) pw.println("yok / okunamadi");
+            for (String pc : psaCodes) pw.println(pc);
+            pw.println("ham: " + dr.replace("\n", " | "));
+            if (!psaCodes.isEmpty()) log("PSA kodlar: " + psaCodes);
+
+            setStatus("SID803 verileri okunuyor...");
+            pw.println("\n-- SID803 verileri (isimli, kaynak: PSA-RE) --");
+            for (int lid : Sid803.ALL_LIDS) {
+                String hx = String.format(Locale.US, "%02X", lid);
+                String r = e.cmd("21" + hx, 4000);
+                int[] data = Obd.payload(r, "61" + hx);
+                pw.println("\n[21 " + hx + "] " + (data == null ? "cevap yok: " + r.replace("\n", " | ")
+                        : Obd.rawMatch(r, "61" + hx)));
+                if (data == null) continue;
+                for (String[] v : Sid803.decode(lid, data)) {
+                    pw.println("  " + v[0] + " = " + v[1] + " " + v[2]);
+                }
+            }
+            pw.flush();
+
+            pw.println("\n-- Okuma tanimlayicilari (21 00..FF) --");
+            for (int i = 0; i <= 0xFF; i++) {
+                if (i % 16 == 0) {
+                    setStatus("PSA 21xx taramasi: " + i + "/256, bulunan " + psaIds.size());
+                    e.cmd("3E", 2000);   // oturumu canli tut
+                }
+                String id = String.format(Locale.US, "21%02X", i);
+                String r = e.cmd(id, 3000);
+                String pos = Obd.rawMatch(r, String.format(Locale.US, "61%02X", i));
+                if (pos != null) {
+                    psaIds.add(id);
+                    pw.println(id + " -> " + pos);
+                } else {
+                    String neg = Obd.rawMatch(r, "7F21");
+                    if (neg != null && !neg.startsWith("7F2112") && !neg.startsWith("7F2131")) {
+                        pw.println(id + " -> RED " + neg);
+                    }
+                }
+            }
+            pw.println("Bulunan tanimlayicilar: " + psaIds);
+            pw.flush();
+            return;
+        }
+        pw.println("Hicbir PSA adresinden cevap gelmedi.");
+    }
+
+    // ---------------------------------------------------------------- surus kaydi
+
+    private void toggleLogging() {
+        if (logging) {
+            logging = false;
+            bLog.setText("Kaydi baslat");
+            return;
+        }
+        if (elm == null) { toast("Once baglan"); return; }
+        logging = true;
+        bLog.setText("Kaydi durdur");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        final boolean withPsa = cbPsa.isChecked();
+        if (withPsa && psaHeader == null) {
+            // Tarama yapilmadiysa bilinen adresi kullan: K-line'da motor beyni 0x10, CAN'de 6A8/688
+            psaHeader = isCan ? "6A8" : "8110F1";
+            psaRespFilter = isCan ? "688" : null;
+            psaSession = "10C0";
+        }
+        worker.execute(() -> runLogging(withPsa));
+    }
+
+    private void runLogging(boolean withPsa) {
+        Elm e = elm;
+        File f = new File(dir, "surus_" + stamp() + ".csv");
+        try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+            e.setTraffic(null);   // kayitta iletisim dosyasini sisirme
+            if (supported.isEmpty()) {
+                setStatus("Desteklenen PID'ler bulunuyor...");
+                for (int base = 0; base <= 0xE0; base += 0x20) {
+                    String r = e.cmd(String.format(Locale.US, "01%02X", base), 6000);
+                    if (!Obd.addSupported(r, base, supported)) break;
+                }
+            }
+            List<Integer> pids = new ArrayList<>();
+            for (int p : supported) {
+                if (SKIP_IN_LOG.contains(p)) continue;
+                // PSA verisi okunurken standart taraftan sadece temel PID'ler (kayit hizi icin)
+                if (withPsa && !LOG_WITH_PSA.contains(p)) continue;
+                pids.add(p);
+            }
+
+            // PSA bloklarindan cevap verenleri bul
+            List<Integer> lids = new ArrayList<>();
+            if (withPsa) {
+                switchToPsa(e, true);
+                for (int lid : Sid803.LIVE_LIDS) {
+                    String hx = String.format(Locale.US, "%02X", lid);
+                    if (Obd.payload(e.cmd("21" + hx, 3000), "61" + hx) != null) lids.add(lid);
+                }
+                switchToGeneric(e);
+                if (lids.isEmpty()) log("PSA bloklarindan cevap gelmedi, sadece standart veri kaydediliyor");
+            }
+
+            StringBuilder head = new StringBuilder("zaman,saniye");
+            for (int p : pids) head.append(',').append(Obd.name(p));
+            for (int lid : lids) for (String c : Sid803.columns(lid)) head.append(',').append(c);
+            pw.println(head);
+
+            setStatus("KAYIT: " + f.getName() + " (" + pids.size() + " PID"
+                    + (lids.isEmpty() ? "" : " + " + lids.size() + " PSA blok") + ")");
+            long t0 = System.currentTimeMillis();
+            int rows = 0;
+            SimpleDateFormat tf = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
+            while (logging) {
+                StringBuilder row = new StringBuilder();
+                row.append(tf.format(new Date())).append(',')
+                        .append(String.format(Locale.US, "%.2f", (System.currentTimeMillis() - t0) / 1000.0));
+                String rpm = "-", spd = "-", cool = "-", map = "-", maf = "-";
+                StringBuilder inj = new StringBuilder();
+                for (int p : pids) {
+                    if (!logging) break;
+                    String hx = String.format(Locale.US, "%02X", p);
+                    String v = Obd.decode(p, Obd.payload(e.cmd("01" + hx, 2000), "41" + hx));
+                    row.append(',').append(v);
+                    if (p == 0x0C) rpm = v;
+                    if (p == 0x0D) spd = v;
+                    if (p == 0x05) cool = v;
+                    if (p == 0x0B) map = v;
+                    if (p == 0x10) maf = v;
+                }
+                if (!lids.isEmpty() && logging) {
+                    switchToPsa(e, false);
+                    for (int lid : lids) {
+                        String hx = String.format(Locale.US, "%02X", lid);
+                        int[] data = Obd.payload(e.cmd("21" + hx, 2000), "61" + hx);
+                        for (String[] v : Sid803.decode(lid, data)) {
+                            row.append(',').append(v[1]);
+                            if (lid == 0xC8 && v[0].endsWith("FLOW_CORRECTION")) {
+                                inj.append(v[0].charAt(18)).append(':').append(v[1]).append(' ');
+                            }
+                        }
+                    }
+                    switchToGeneric(e);
+                }
+                if (!logging) break;
+                pw.println(row);
+                pw.flush();
+                rows++;
+                double secs = (System.currentTimeMillis() - t0) / 1000.0;
+                final String txt = String.format(Locale.US,
+                        "Devir: %s rpm%nHiz: %s km/h%nSu: %s C%nEmme: %s kPa%nMAF: %s g/s%n%s%d satir, %.0f sn (%.2f satir/sn)",
+                        rpm, spd, cool, map, maf,
+                        inj.length() > 0 ? "Enjektor %: " + inj + "\n" : "",
+                        rows, secs, rows / Math.max(secs, 0.1));
+                runOnUiThread(() -> live.setText(txt));
+            }
+            setStatus("Kayit bitti: " + f.getName() + " (" + rows + " satir)");
+        } catch (IOException ex) {
+            setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
+        } finally {
+            logging = false;
+            e.setTraffic(traffic);
+            runOnUiThread(() -> {
+                bLog.setText("Kaydi baslat");
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+    }
+
+    private void switchToPsa(Elm e, boolean openSession) throws IOException {
+        e.cmd("ATSH" + psaHeader);
+        if (isCan && psaRespFilter != null) e.cmd("ATCRA" + psaRespFilter);
+        if (openSession && psaSession != null) e.cmd(psaSession, 3000);
+    }
+
+    private void switchToGeneric(Elm e) throws IOException {
+        if (isCan) {
+            e.cmd("ATSH7DF");
+            e.cmd("ATCRA");
+        } else {
+            e.cmd("ATSHC133F1");
+        }
+    }
+
+    // ---------------------------------------------------------------- konsol
+
+    private void sendConsole() {
+        final String c = consoleIn.getText().toString().trim().toUpperCase(Locale.US);
+        if (c.isEmpty()) return;
+        String why = Obd.blockReason(c);
+        if (why != null) { toast(why); log("ENGEL: " + c + " (" + why + ")"); return; }
+        if (elm == null) { toast("Once baglan"); return; }
+        if (logging) { toast("Kayit surerken konsol kullanilamaz"); return; }
+        consoleIn.setText("");
+        worker.execute(() -> {
+            try {
+                String r = elm.cmd(c, 6000);
+                log("> " + c);
+                log("< " + r.replace("\n", " | "));
+            } catch (IOException ex) {
+                setStatus("Konsol hatasi: " + ex.getMessage());
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- paylasim
+
+    private void shareFiles() {
+        File[] fs = dir.listFiles();
+        if (fs == null || fs.length == 0) { toast("Henuz dosya yok"); return; }
+        Arrays.sort(fs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        final File[] files = fs;
+        final String[] names = new String[files.length];
+        final boolean[] checked = new boolean[files.length];
+        for (int i = 0; i < files.length; i++) {
+            names[i] = files[i].getName() + "  (" + (files[i].length() / 1024 + 1) + " KB)";
+            checked[i] = i < 3;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Paylasilacak dosyalar")
+                .setMultiChoiceItems(names, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("Paylas", (d, w) -> {
+                    ArrayList<Uri> uris = new ArrayList<>();
+                    for (int i = 0; i < files.length; i++) {
+                        if (checked[i]) uris.add(LogProvider.uriFor(files[i].getName()));
+                    }
+                    if (uris.isEmpty()) return;
+                    Intent in = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                    in.setType("text/*");
+                    in.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                    ClipData clip = ClipData.newRawUri("obd", uris.get(0));
+                    for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+                    in.setClipData(clip);
+                    in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(in, "Dosyalari paylas"));
+                })
+                .setNegativeButton("Vazgec", null)
+                .show();
+    }
+}

@@ -70,6 +70,12 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
 - Enjektör düzeltmeleri: 1: %95.2, 2: %106.1, 3: %103.7, 4: %92.8 (önceki ölçümlerle tutarlı).
 - Turbo konum kopyası yine %10.54 (değişmiyor). Atmosfer 894.6 mbar, turbo basıncı 895 mbar.
 - 23:59: İlk bağlantı denemesi "UNABLE TO CONNECT" verdi, ikinci denemede bağlandı. Build-16 ile otomatik ikinci deneme eklendi.
+- 00:20: Sıcak marş + sürüş kaydı (açıklama "dominos-yurt sıcak"): 302 satır, 6 dk 7 sn, yeniden bağlanma yok.
+  - Marş öncesi (kontak açık, motor kapalı, su 61 °C): akü 12.43 V, turbo basıncı 128 mbar, turbo konum istenen %0, kopya %10.54. Motor kapalıyken 128 mbar değeri internetteki başka bir 407 SID803 raporunda da aynı (0.128 bar); beyin motor dururken bu alanda gerçek basınç göstermiyor olabilir.
+  - Marş: kontak voltajı 9.49 V'a düştü, marş anında ray basıncı 39 bar, ilk saniyede 282 bar; motor ~1 sn içinde çalıştı. Şarj 14.0-14.5 V.
+  - Su 58 → 80 °C, fan hiç çalışmadı. Soğutma by-pass valfi %4 ile %96 arasında çalıştı. EGR istenen ile kopya birbirini takip ediyor (en fazla %90 / %72).
+  - Turbo: istenen en fazla 2236 mbar, ölçülen en fazla 959 mbar; konum kopyası yine sabit %10.54. En yüksek hız 59 km/h, devir 2400, pedal %68.
+  - Doğrulanması gereken: C0'daki turbo basıncı alanı gerçekten manifold basıncı mı? Yük altında standart PID 0B ile karşılaştırılacak.
 - Ham dosyalar: `kayitlar/2026-12-18/`
 
 ### 2026-12-17: ilk ölçümler

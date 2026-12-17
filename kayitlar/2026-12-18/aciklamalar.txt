@@ -1,1 +1,2 @@
 2026-12-18 00:03:07 | rapor_20261218_000020_deneme.txt | iletisim_20261218_000011.txt | deneme
+2026-12-18 00:26:50 | surus_20261218_002013_dominos_yurt_sicak.csv | iletisim_20261218_002005.txt | dominos-yurt sıcak

@@ -663,12 +663,7 @@ public class MainActivity extends Activity {
         bLog.setText("Kaydi durdur");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         final boolean withPsa = cbPsa.isChecked();
-        if (withPsa && psaHeader == null) {
-            // Tarama yapilmadiysa bilinen adresi kullan: K-line'da motor beyni 0x10, CAN'de 6A8/688
-            psaHeader = isCan ? "6A8" : "8110F1";
-            psaRespFilter = isCan ? "688" : null;
-            psaSession = "10C0";
-        }
+        if (withPsa) ensurePsaDefaults();   // tarama yapilmadiysa: K-line'da motor beyni 0x10, CAN'de 6A8/688
         final String tag = guideTag;
         worker.execute(() -> runLogging(withPsa, withSensors, tag));
     }
@@ -937,7 +932,17 @@ public class MainActivity extends Activity {
         try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
     }
 
+    /** Tarama yapilmadan da (ornegin dogrudan turbo testi) motor beyninin bilinen adresini kullan. */
+    private void ensurePsaDefaults() {
+        if (psaHeader == null) {
+            psaHeader = isCan ? "6A8" : "8110F1";
+            psaRespFilter = isCan ? "688" : null;
+        }
+        if (psaSession == null) psaSession = "10C0";
+    }
+
     private void switchToPsa(Elm e, boolean openSession) throws IOException {
+        ensurePsaDefaults();
         if (!isCan && openSession) {
             kLineInit(e, psaHeader, null);
         }

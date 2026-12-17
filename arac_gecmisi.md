@@ -69,7 +69,7 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
 - Isınmaya başlamış rölantide EGR açık (%31) ve istenen hava (278 mg/strok) ile ölçülen (289 mg/strok) birbirine yakın. Soğuk rölantide görülen 561 / 436 farkının soğuk motor stratejisinden geldiği tahmini bununla uyumlu.
 - Enjektör düzeltmeleri: 1: %95.2, 2: %106.1, 3: %103.7, 4: %92.8 (önceki ölçümlerle tutarlı).
 - Turbo konum kopyası yine %10.54 (değişmiyor). Atmosfer 894.6 mbar, turbo basıncı 895 mbar.
-- 23:59: İlk bağlantı denemesi "UNABLE TO CONNECT" verdi, ikinci denemede bağlandı. Build-15'e otomatik ikinci deneme eklendi.
+- 23:59: İlk bağlantı denemesi "UNABLE TO CONNECT" verdi, ikinci denemede bağlandı. Build-16 ile otomatik ikinci deneme eklendi.
 - Ham dosyalar: `kayitlar/2026-12-18/`
 
 ### 2026-12-17: ilk ölçümler

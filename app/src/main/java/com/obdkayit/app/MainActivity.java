@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private volatile Elm elm;
     private volatile boolean logging = false;
     private File dir;
+    private volatile String trafficName = "";
     private Writer traffic;
 
     // Arac bilgisi
@@ -239,7 +240,8 @@ public class MainActivity extends Activity {
                 setStatus("ELM327'ye baglaniliyor...");
                 Elm e = Elm.connect(device);
                 closeTraffic();
-                traffic = new FileWriter(new File(dir, "iletisim_" + stamp() + ".txt"));
+                trafficName = "iletisim_" + stamp() + ".txt";
+                traffic = new FileWriter(new File(dir, trafficName));
                 e.setTraffic(traffic);
                 elm = e;
                 initGeneric(true);
@@ -382,6 +384,7 @@ public class MainActivity extends Activity {
                 setStatus("Standart moda donuluyor...");
                 initGeneric(false);
                 setStatus("Tarama bitti: " + f.getName() + " | PSA: " + psaIds.size() + " tanimlayici");
+                askDescription(f, "Tam tarama");
             } catch (IOException ex) {
                 setStatus("Tarama hatasi: " + ex.getMessage() + " (yarim rapor: " + f.getName() + ")");
             }
@@ -693,6 +696,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> live.setText(txt));
             }
             setStatus("Kayit bitti: " + f.getName() + " (" + rows + " satir, " + reconnects + " yeniden baglanma)");
+            askDescription(f, "Surus kaydi");
         } catch (IOException ex) {
             setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
         } finally {
@@ -813,4 +817,71 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Vazgec", null)
                 .show();
     }
+    /**
+     * Tarama/kayit bitince aciklama sorar. Aciklama dosya adina eklenir (ornek: surus_20261217_192554_otoyol.csv)
+     * ve aciklamalar.txt dosyasina tarih, dosya adi, iletisim dosyasi ve aciklamanin tam hali yazilir.
+     */
+    private void askDescription(File f, String kind) {
+        runOnUiThread(() -> {
+            EditText in = new EditText(this);
+            in.setHint("ornek: soguk calistirma, otoyol, tam gaz denemesi");
+            in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            new AlertDialog.Builder(this)
+                    .setTitle(kind + " bitti: aciklama")
+                    .setMessage(f.getName() + "\nNe yaptin? (motor sicak/soguk, yol tipi, ne denedin...)")
+                    .setView(in)
+                    .setCancelable(false)
+                    .setPositiveButton("Kaydet", (d, w) -> saveDescription(f, in.getText().toString()))
+                    .setNegativeButton("Atla", (d, w) -> saveDescription(f, ""))
+                    .show();
+        });
+    }
+
+    private void saveDescription(File f, String text) {
+        String desc = text == null ? "" : text.trim();
+        File target = f;
+        String slug = slugify(desc);
+        if (!slug.isEmpty()) {
+            String name = f.getName();
+            int dot = name.lastIndexOf('.');
+            String base = dot > 0 ? name.substring(0, dot) : name;
+            String ext = dot > 0 ? name.substring(dot) : "";
+            File renamed = new File(dir, base + "_" + slug + ext);
+            if (f.renameTo(renamed)) target = renamed;
+        }
+        try (Writer w = new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(new File(dir, "aciklamalar.txt"), true), "UTF-8")) {
+            w.write(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
+                    + " | " + target.getName() + " | " + trafficName + " | "
+                    + (desc.isEmpty() ? "(aciklama yok)" : desc.replace("\n", " ")) + "\n");
+        } catch (IOException ex) {
+            log("aciklamalar.txt yazilamadi: " + ex.getMessage());
+        }
+        if (target != f) {
+            // Rapor dosyasinin icine de yaz
+            if (target.getName().endsWith(".txt")) {
+                try (Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(target, true), "UTF-8")) {
+                    w.write("\n== Aciklama ==\n" + desc + "\n");
+                } catch (IOException ignored) { }
+            }
+            setStatus("Kaydedildi: " + target.getName());
+        } else {
+            setStatus("Aciklamasiz kaydedildi: " + target.getName());
+        }
+    }
+
+    /** Dosya adi icin: Turkce harfleri sadelestir, bosluklari _ yap, 40 karakterle sinirla. */
+    static String slugify(String s) {
+        String t = s.toLowerCase(new Locale("tr", "TR"))
+                .replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i').replace('ö', 'o')
+                .replace('ş', 's').replace('ü', 'u').replace('â', 'a').replace('î', 'i').replace('û', 'u');
+        StringBuilder b = new StringBuilder();
+        for (char c : t.toCharArray()) {
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) b.append(c);
+            else if (b.length() > 0 && b.charAt(b.length() - 1) != '_') b.append('_');
+        }
+        String r = b.toString().replaceAll("_+$", "");
+        return r.length() > 40 ? r.substring(0, 40).replaceAll("_+$", "") : r;
+    }
+
 }

@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private volatile boolean logging = false;
     private File dir;
     private volatile String trafficName = "";
+    /** Konsoldan komut gonderildiyse adaptor ayarlari degismis olabilir; tarama/kayit oncesi sifirlanir. */
+    private volatile boolean consoleDirty = false;
     private Writer traffic;
 
     // Arac bilgisi
@@ -275,6 +277,7 @@ public class MainActivity extends Activity {
                 sleep(6000);
             }
             e.cmd("ATD", 3000);
+            e.cmd("ATAR");   // konsoldan kalmis alici filtrelerini (ATCRA) temizle
         }
         e.cmd("ATE0");
         e.cmd("ATL0");
@@ -321,6 +324,7 @@ public class MainActivity extends Activity {
             File f = new File(dir, "rapor_" + stamp() + ".txt");
             try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
                 Elm e = elm;
+                ensureClean(e);
                 pw.println("OBD Kayit tam tarama  " + new Date());
                 pw.println("Cihaz: " + (device != null ? device.getAddress() : "?"));
 
@@ -364,8 +368,12 @@ public class MainActivity extends Activity {
                 for (String[] m : modes) {
                     String r = e.cmd(m[0], 6000);
                     List<String> codes = Obd.dtcs(r, m[1], isCan);
-                    pw.println(m[2] + ": " + (codes.isEmpty() ? "yok" : codes) + "   [" + r.replace("\n", " | ") + "]");
-                    log(m[2] + " kodlar: " + (codes.isEmpty() ? "yok" : codes.toString()));
+                    String txt;
+                    if (r.replace(" ", "").contains(m[1])) txt = codes.isEmpty() ? "yok" : codes.toString();
+                    else if (r.replace(" ", "").contains("7F" + m[0])) txt = "bu arac desteklemiyor";
+                    else txt = "OKUNAMADI (cevap: " + r.replace("\n", " ") + ")";
+                    pw.println(m[2] + ": " + txt + "   [" + r.replace("\n", " | ") + "]");
+                    log(m[2] + " kodlar: " + txt);
                 }
 
                 pw.println("\n== Donmus kare (mod 02) ==");
@@ -432,7 +440,7 @@ public class MainActivity extends Activity {
             psaHeader = t[0];
             psaRespFilter = t[1];
             psaSession = session;
-            log("PSA beyin cevap verdi: " + t[0] + " oturum " + session);
+            log("PSA beyin cevap verdi: " + t[0] + " oturum " + (session == null ? "acilamadi" : session));
 
             setStatus("PSA ariza kodlari okunuyor...");
             pw.println("\n-- Ariza kodlari (17 FF 00) --");
@@ -539,6 +547,7 @@ public class MainActivity extends Activity {
         File f = new File(dir, "surus_" + stamp() + ".csv");
         try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
             // iletisim dosyasi kayit sirasinda da yazilir (sorun cikarsa nedenini gorebilmek icin)
+            ensureClean(e);
             List<Integer> lids = new ArrayList<>();
             boolean psaOnly = false;
             if (withPsa) {
@@ -740,6 +749,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Konsol kullanildiysa ya da standart sorgu cevapsizsa adaptoru temiz duruma getir. */
+    private void ensureClean(Elm e) throws IOException {
+        boolean ok = !consoleDirty && Obd.payload(e.cmd("0100", 4000), "4100") != null;
+        if (!ok) {
+            log(consoleDirty ? "Konsolda degisen ayarlar sifirlaniyor..." : "Standart cevap yok, adaptor sifirlaniyor...");
+            setStatus("Adaptor sifirlaniyor (6-10 sn)...");
+            initGeneric(false);
+            consoleDirty = false;
+        }
+    }
+
     private static void sleep(long ms) {
         try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
     }
@@ -774,6 +794,7 @@ public class MainActivity extends Activity {
         consoleIn.setText("");
         worker.execute(() -> {
             try {
+                consoleDirty = true;
                 String r = elm.cmd(c, 6000);
                 log("> " + c);
                 log("< " + r.replace("\n", " | "));

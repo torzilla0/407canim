@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private static final String BT_CONNECT = "android.permission.BLUETOOTH_CONNECT";
     private static final String LOC_FINE = "android.permission.ACCESS_FINE_LOCATION";
     private static final String LOC_COARSE = "android.permission.ACCESS_COARSE_LOCATION";
+    private static final String MIC = "android.permission.RECORD_AUDIO";
     /** Kayitta atlanan PID'ler: bitmap'ler ve surus sirasinda degismeyen durum bilgileri. */
     private static final Set<Integer> SKIP_IN_LOG = new HashSet<>(Arrays.asList(
             0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0,
@@ -54,7 +55,9 @@ public class MainActivity extends Activity {
 
     private TextView status, live, logView;
     private Button bDevice, bLog;
-    private CheckBox cbPsa, cbSensors;
+    private CheckBox cbPsa, cbSensors, cbAudio;
+    private Button bMark;
+    private volatile int markCount = 0, pendingMark = 0;
     private volatile boolean pendingLogStart = false;
 
     // Rehberli senaryo
@@ -142,8 +145,16 @@ public class MainActivity extends Activity {
         cbSensors.setChecked(true);
         root.addView(cbSensors);
 
+        cbAudio = new CheckBox(this);
+        cbAudio.setText("Kayitla birlikte motor sesini de kaydet (mikrofon)");
+        cbAudio.setChecked(false);
+        root.addView(cbAudio);
+
         bLog = button("Kaydi baslat", v -> toggleLogging());
         root.addView(bLog);
+        bMark = button("ISARET KOY (kayit sirasinda)", v -> addMark());
+        bMark.setTextSize(20);
+        root.addView(bMark);
 
         live = new TextView(this);
         live.setTextSize(18);
@@ -654,10 +665,14 @@ public class MainActivity extends Activity {
         }
         if (elm == null) { toast("Once baglan"); return; }
         final boolean withSensors = cbSensors.isChecked();
-        if (withSensors && !hasLocationPermission() && !pendingLogStart) {
-            // Konum izni sorulur; cevap gelince kayit kendiliginden baslar (izin verilmezse GPS kolonlari bos kalir)
+        final boolean withAudio = cbAudio.isChecked();
+        List<String> need = new ArrayList<>();
+        if (withSensors && !hasLocationPermission()) { need.add(LOC_FINE); need.add(LOC_COARSE); }
+        if (withAudio && !hasMicPermission()) need.add(MIC);
+        if (!need.isEmpty() && !pendingLogStart) {
+            // Izin sorulur; cevap gelince kayit kendiliginden baslar (izin verilmezse ilgili kolon/dosya bos kalir)
             pendingLogStart = true;
-            requestPermissions(new String[]{LOC_FINE, LOC_COARSE}, 2);
+            requestPermissions(need.toArray(new String[0]), 2);
             return;
         }
         pendingLogStart = false;
@@ -667,7 +682,9 @@ public class MainActivity extends Activity {
         final boolean withPsa = cbPsa.isChecked();
         if (withPsa) ensurePsaDefaults();   // tarama yapilmadiysa: K-line'da motor beyni 0x10, CAN'de 6A8/688
         final String tag = guideTag;
-        worker.execute(() -> runLogging(withPsa, withSensors, tag));
+        markCount = 0;
+        pendingMark = 0;
+        worker.execute(() -> runLogging(withPsa, withSensors, withAudio && hasMicPermission(), tag));
     }
 
     private volatile String lastC7Raw = null;
@@ -698,10 +715,24 @@ public class MainActivity extends Activity {
         return lids;
     }
 
-    private void runLogging(boolean withPsa, boolean withSensors, String tag) {
+    private void addMark() {
+        if (!logging) { toast("Isaret sadece kayit sirasinda konur"); return; }
+        markCount++;
+        pendingMark = markCount;
+        log("ISARET " + markCount);
+        toast("Isaret " + markCount);
+    }
+
+    private boolean hasMicPermission() {
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(MIC) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void runLogging(boolean withPsa, boolean withSensors, boolean withAudio, String tag) {
         Elm e = elm;
         File f = new File(dir, "surus_" + stamp() + ".csv");
         PhoneSensors sens = null;
+        android.media.MediaRecorder rec = null;
+        long audioT0 = 0;
         try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
             if (withSensors) {
                 sens = new PhoneSensors(this);
@@ -784,7 +815,30 @@ public class MainActivity extends Activity {
             for (int lid : rawLids) head.append(',').append(String.format(Locale.US, "%02X_ham_hex", lid));
             head.append(",yeniden_baglanma");
             if (sens != null) head.append(',').append(PhoneSensors.HEADER);
+            head.append(",isaret");
+            if (withAudio) head.append(",ses_kaydi_sn");
             pw.println(head);
+            if (withAudio) {
+                String fn = f.getName();
+                File af = new File(dir, fn.substring(0, fn.length() - 4) + "_ses.m4a");
+                try {
+                    rec = new android.media.MediaRecorder();
+                    rec.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+                    rec.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+                    rec.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+                    rec.setAudioSamplingRate(44100);
+                    rec.setAudioEncodingBitRate(128000);
+                    rec.setOutputFile(af.getAbsolutePath());
+                    rec.prepare();
+                    rec.start();
+                    audioT0 = System.currentTimeMillis();
+                    log("Ses kaydi basladi: " + af.getName());
+                } catch (Exception ex) {
+                    log("Ses kaydi baslatilamadi: " + ex.getMessage());
+                    try { if (rec != null) rec.release(); } catch (Exception ignored) { }
+                    rec = null;
+                }
+            }
 
             setStatus("KAYIT: " + f.getName() + " (" + pids.size() + " PID"
                     + (lids.isEmpty() ? "" : " + " + lids.size() + " PSA blok") + ")");
@@ -837,6 +891,11 @@ public class MainActivity extends Activity {
                     String[] parts = snap.split(",", -1);
                     if (parts.length > 2 && !parts[2].isEmpty()) gpsSpeed = parts[2];
                 }
+                int mk = pendingMark;
+                pendingMark = 0;
+                row.append(',').append(mk > 0 ? String.valueOf(mk) : "");
+                if (withAudio) row.append(',').append(rec != null
+                        ? String.format(Locale.US, "%.2f", (System.currentTimeMillis() - audioT0) / 1000.0) : "");
                 if (!logging) break;
                 pw.println(row);
                 pw.flush();
@@ -883,6 +942,10 @@ public class MainActivity extends Activity {
         } catch (IOException ex) {
             setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
         } finally {
+            if (rec != null) {
+                try { rec.stop(); } catch (Exception ignored) { }
+                try { rec.release(); } catch (Exception ignored) { }
+            }
             if (sens != null) sens.stop();
             logging = false;
             runOnUiThread(() -> {
@@ -1012,7 +1075,10 @@ public class MainActivity extends Activity {
                     }
                     if (uris.isEmpty()) return;
                     Intent in = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                    in.setType("text/*");
+                    boolean media = false;
+                    for (int i = 0; i < files.length; i++)
+                        if (checked[i] && !files[i].getName().matches(".*\\.(csv|txt)$")) media = true;
+                    in.setType(media ? "*/*" : "text/*");
                     in.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
                     ClipData clip = ClipData.newRawUri("obd", uris.get(0));
                     for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
@@ -1055,6 +1121,8 @@ public class MainActivity extends Activity {
             String ext = dot > 0 ? name.substring(dot) : "";
             File renamed = new File(dir, base + "_" + slug + ext);
             if (f.renameTo(renamed)) target = renamed;
+            File audio = new File(dir, base + "_ses.m4a");
+            if (audio.exists()) audio.renameTo(new File(dir, base + "_" + slug + "_ses.m4a"));
         }
         try (Writer w = new java.io.OutputStreamWriter(
                 new java.io.FileOutputStream(new File(dir, "aciklamalar.txt"), true), "UTF-8")) {

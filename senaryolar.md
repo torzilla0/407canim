@@ -49,3 +49,12 @@ Amaç: motorun her çalışma koşulunda ne veri verdiğini kayda geçirmek. Her
 - S1 ve S2 aynı sabah arka arkaya yapılır; S3 ve S8 aynı sürüşte yapılabilir (önce S8, sonra park edip S3).
 - Kayıtta motor marşa basılırken voltaj düşer; ELM327 kısa süre kopabilir. Uygulama kendi kendine yeniden bağlanır, sütun `yeniden_baglanma` bunu gösterir.
 - Senaryo bitince dosyaları ve `aciklamalar.txt`'yi gönder; sonuçları `arac_gecmisi.md`'ye işliyorum.
+
+
+## S17 Sabah soğuk marş + tiz ses testi (uygulamada rehberli)
+
+Ne zaman: araç gece boyunca bekledikten sonra, sabahki ilk çalıştırma. Mod: kayıt, PSA + telefon sensörleri + ses kaydı.
+Adımlar: elcikle hava basma, kontak açık 10 sn kayıt, marş (her denemede İŞARET), tiz ses başlayınca İŞARET, boşta debriyaj bas-bırak, boşta 2000 devir, direksiyon sağ-sol, 10-15 dk normal sürüş (ses değiştikçe İŞARET), ses kesilince İŞARET.
+Açıklama: kaç kez elcik basıldı, marş kaç denemede tuttu, işaretlerin sırası.
+Amaç: yakıt beslemesi (marşta ray basıncı), son ısıtma süresi (C7 bayt 15), tiz sesin kaynağı (motor / debriyaj / şanzıman / direksiyon pompası) ve sesin kaybolduğu sıcaklık.
+Durum: henüz yapılmadı.

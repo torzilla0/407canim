@@ -64,3 +64,6 @@ adımlarında tek düğme ilgili işi yapar. Açıklama penceresine senaryo adı
 
 ## CAN testi (build-26)
 "CAN testi" düğmesi adaptörün CAN pinlerinde (6/14) ne varsa onu dener. Önce 500 ve 250 kbit/s'de 6'şar saniye sadece dinler (`ATMA`), sonra PSA-RE'deki CAN kimlikleriyle 9 beyne okuma isteği gönderir (motor 6A8/688, BSI 752/652, ABS 6AD/68D, şanzıman 6A9/689, hava yastığı 744/644, klima 76D/66D, ekran 765/665, park sensörü 75D/65D, direksiyon pompası 6B5/695). Gönderilenler: `10 C0`, `81`, `21 80`, `17 FF 00`, motor için `21 C0`. Sonuç `can_testi_*.txt` dosyasına yazılır. Aracın 3/8 pinlerindeki DIAG CAN için pin değiştiren kabloyla kullanılır (araç 3 → adaptör 6, araç 8 → adaptör 14).
+
+## İşaret düğmesi ve ses kaydı (build-28)
+Kayıt sırasında "İŞARET KOY" düğmesi CSV'deki `isaret` kolonuna sıra numarası yazar. "Motor sesini de kaydet" işaretliyse kayıtla birlikte `surus_…_ses.m4a` dosyası tutulur; `ses_kaydi_sn` kolonu her satırın ses dosyasındaki saniyesini verir. S17 rehberli senaryosu sabah soğuk marş ve tiz ses testi için.

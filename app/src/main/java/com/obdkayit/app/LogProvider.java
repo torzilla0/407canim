@@ -64,6 +64,8 @@ public class LogProvider extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String n = uri.getLastPathSegment();
+        if (n != null && n.endsWith(".m4a")) return "audio/mp4";
+        if (n != null && n.endsWith(".png")) return "image/png";
         return n != null && n.endsWith(".csv") ? "text/csv" : "text/plain";
     }
 

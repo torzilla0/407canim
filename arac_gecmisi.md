@@ -55,6 +55,14 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
 | Emme havası (MAF içi / manifold) | 30 / 25 °C | |
 | Klima gaz basıncı | 4.13 bar | 6.93 bar |
 
+## Sahibinin bildirdiği belirtiler (18.12.2026)
+
+- **Yakıt besleme:** Yakıt pompası arızalı. Sabah ilk çalıştırmadan önce yakıt filtresi hattındaki el pompasıyla (elcik) hava basılıyor, sonra marşa basılıyor.
+  - Verilerde bakılacaklar: marşta ray basıncının yükselme süresi, kaç denemede çalıştığı, yük altında ray istenen/ölçülen farkı, yakıt debi ve basınç regülatörü açma oranları (C8), çalıştıktan sonraki ilk dakikalarda ray dalgalanması.
+- **Tiz ses:** Sabah ilk çalıştırmadan sonra yaklaşık ilk 10 dakika tiz bir ses var. Şiddeti vites atışlarında ve gaza basışla değişiyor, sonra kayboluyor.
+  - Ayırt etmek için (S17): vites boşta debriyaj bas-bırak (debriyaj bilyası / şanzıman giriş mili), boşta devir yükseltme (motor tarafı: turbo, yüksek basınç pompası, alternatör / kayış), direksiyon çevirme (direksiyon pompası). Ses kaydı ve işaretler veriyle aynı zaman çizgisinde.
+  - Verilerde bakılacaklar: işaret anlarında devir, hız, vites, pedal, turbo istenen/ölçülen, ray basıncı, su ve yakıt sıcaklığı; sesin kaybolduğu an hangi sıcaklığa denk geliyor.
+
 ## Açık sorular
 
 - P0299 ve P2562: turbo, gaz verilince istenen basınca ve konuma ulaşıyor mu? Tam gazlı sürüş kaydı gerekiyor.

@@ -287,6 +287,13 @@ public class MainActivity extends Activity {
         e.cmd(first ? "ATSP0" : "ATSP" + protocolNum);
         if (first) setStatus("Araca baglaniliyor (protokol araniyor, 10-20 sn)...");
         String r = e.cmd("0100", 20000);
+        if (first && Obd.payload(r, "4100") == null) {
+            // Ilk denemede "UNABLE TO CONNECT" sik goruluyor (hat onceki oturumdan mesgul): bekle, bir kez daha dene
+            log("Ilk baglanti denemesi cevapsiz, 4 sn sonra tekrar deneniyor...");
+            sleep(4000);
+            e.cmd("ATPC");
+            r = e.cmd("0100", 20000);
+        }
         if (!first && Obd.payload(r, "4100") == null) {
             // K-line'da beyin hemen yeniden baslatmayi kabul etmeyebilir: bekle, tekrar dene, olmazsa otomatik mod
             sleep(3000);

@@ -670,6 +670,8 @@ public class MainActivity extends Activity {
         worker.execute(() -> runLogging(withPsa, withSensors, tag));
     }
 
+    private volatile String lastC7Raw = null;
+
     /** SID803'te cevap veren ama PSA-RE'de tanimi olmayan bloklar (C7 canli degisiyor). */
     private static final int[] RAW_LIDS = {0xC7, 0x8A, 0xD1, 0xF0, 0xF1};
 
@@ -807,7 +809,9 @@ public class MainActivity extends Activity {
                         String hx = String.format(Locale.US, "%02X", lid);
                         int[] data = null;
                         if (due(lid, rows)) {
-                            data = Obd.payload(e.cmd("21" + hx + sfx, 2000), "61" + hx);
+                            String resp = e.cmd("21" + hx + sfx, 2000);
+                            data = Obd.payload(resp, "61" + hx);
+                            if (lid == 0xC7) lastC7Raw = Obd.rawMatch(resp, "61C7");
                             if (data == null) misses++; else misses = 0;
                         }
                         for (String[] v : Sid803.decode(lid, data)) {
@@ -820,8 +824,9 @@ public class MainActivity extends Activity {
                 for (int lid : rawLids) {
                     if (!logging) break;
                     String hx = String.format(Locale.US, "%02X", lid);
-                    String raw = due(lid, rows)
-                            ? Obd.rawMatch(e.cmd("21" + hx + sfx, 2000), "61" + hx) : null;
+                    String raw;
+                    if (lids.contains(lid)) { raw = lastC7Raw; lastC7Raw = null; }   // C7 zaten okundu, tekrar sorma
+                    else raw = due(lid, rows) ? Obd.rawMatch(e.cmd("21" + hx + sfx, 2000), "61" + hx) : null;
                     row.append(',').append(raw == null ? "" : raw);
                 }
                 row.append(',').append(reconnects);

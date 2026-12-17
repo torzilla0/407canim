@@ -13,10 +13,11 @@ Bu dosya aracın teşhis geçmişini tutar. Her ölçüm oturumundan sonra yeni 
 | Protokol | ISO 14230-4 KWP fast (K-line), protokol 5 | ATDP |
 | Motor beyni adresi | 0x10. İkinci bir beyin 0xA4'ten cevap veriyor (tanımlanmadı) | ATH1 ile 0100 |
 | VIN | Okunamadı (09 02 desteklenmiyor) | |
+| Beyin programlama | Fabrika 13.10.2004 (yazılım 568149), yeniden programlama 22.11.2006 (yazılım 636108) — tahmin, bkz. [bilinmeyen_bloklar.md](bilinmeyen_bloklar.md) | 21 F0, 21 FE |
 
 **Bağlantı yöntemi:** `ATPC`, 6 sn bekleme, `ATSP5`, `ATSH8110F1`, `ATKW0`, `ATFI` (BUS INIT: OK), sonra `10C0` (50 C0). Genel OBD başlatmasıyla açılan oturumda 21xx, 1A ve 10 servisleri `7F .. 11` (desteklenmiyor) cevabı veriyor.
 
-**Cevap veren 21xx blokları:** 80, 8A, A0, B0, C0, C3, C4, C5, C6, C7, C8, CA, CC, D1, E1, F0, F1, FE, FF. PSA-RE'de tanımı olmayanlar (C7, 8A, F0, F1, E1) uygulamada ham hex olarak kaydediliyor.
+**Cevap veren 21xx blokları:** 80, 8A, A0, B0, C0, C3, C4, C5, C6, C7, C8, CA, CC, D1, E1, F0, F1, FE, FF. PSA-RE'de tanımı olmayanlar (C7, 8A, F0, F1, E1) uygulamada ham hex olarak kaydediliyor; C7 için tahmini çözüm [bilinmeyen_bloklar.md](bilinmeyen_bloklar.md) dosyasında.
 
 ## Arıza kodları
 

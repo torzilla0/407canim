@@ -267,6 +267,11 @@ public class MainActivity extends Activity {
             String ver = e.cmd("ATZ", 5000);
             log("ELM: " + ver.replace("\n", " "));
         } else {
+            if (!isCan) {
+                // ELM327 K-line oturumunu canli tutuyor; kapat ve beynin oturumu birakmasi icin bekle (P3max 5 sn)
+                e.cmd("ATPC");
+                sleep(6000);
+            }
             e.cmd("ATD", 3000);
         }
         e.cmd("ATE0");
@@ -279,7 +284,7 @@ public class MainActivity extends Activity {
         String r = e.cmd("0100", 20000);
         if (!first && Obd.payload(r, "4100") == null) {
             // K-line'da beyin hemen yeniden baslatmayi kabul etmeyebilir: bekle, tekrar dene, olmazsa otomatik mod
-            try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
+            sleep(3000);
             e.cmd("ATPC");
             r = e.cmd("0100", 10000);
             if (Obd.payload(r, "4100") == null) {
@@ -478,6 +483,8 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- surus kaydi
 
+    private volatile boolean stayOnPsa = false;
+
     private void toggleLogging() {
         if (logging) {
             logging = false;
@@ -520,13 +527,20 @@ public class MainActivity extends Activity {
 
             // PSA bloklarindan cevap verenleri bul
             List<Integer> lids = new ArrayList<>();
+            stayOnPsa = false;
             if (withPsa) {
                 switchToPsa(e, true);
                 for (int lid : Sid803.LIVE_LIDS) {
                     String hx = String.format(Locale.US, "%02X", lid);
                     if (Obd.payload(e.cmd("21" + hx, 3000), "61" + hx) != null) lids.add(lid);
                 }
-                switchToGeneric(e);
+                if (!isCan && !lids.isEmpty()
+                        && Obd.payload(e.cmd("010C", 2000), "410C") != null) {
+                    stayOnPsa = true;   // ayni beyin standart PID'lere de cevap veriyor: baslik degistirmeye gerek yok
+                    log("Standart PID'ler de PSA basligiyla okunuyor (daha hizli)");
+                } else {
+                    switchToGeneric(e);
+                }
                 if (lids.isEmpty()) log("PSA bloklarindan cevap gelmedi, sadece standart veri kaydediliyor");
             }
 
@@ -558,7 +572,7 @@ public class MainActivity extends Activity {
                     if (p == 0x10) maf = v;
                 }
                 if (!lids.isEmpty() && logging) {
-                    switchToPsa(e, false);
+                    if (!stayOnPsa) switchToPsa(e, false);
                     for (int lid : lids) {
                         String hx = String.format(Locale.US, "%02X", lid);
                         int[] data = Obd.payload(e.cmd("21" + hx, 2000), "61" + hx);
@@ -569,7 +583,7 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
-                    switchToGeneric(e);
+                    if (!stayOnPsa) switchToGeneric(e);
                 }
                 if (!logging) break;
                 pw.println(row);
@@ -602,13 +616,28 @@ public class MainActivity extends Activity {
      */
     private void kLineInit(Elm e, String header, PrintWriter pw) throws IOException {
         String p = protocolNum.equals("0") ? "5" : protocolNum;
+        // Once acik oturumu kapat: ELM327 arka planda oturumu canli tutuyor, hat bosalmadan yeni baslatma olmaz
+        e.cmd("ATPC");
+        setStatus("K-line hattinin bosalmasi bekleniyor (6 sn)...");
+        sleep(6000);
         e.cmd("ATSP" + p);
         e.cmd("ATSH" + header);
         if (p.equals("4") || p.equals("5")) {
             String fi = e.cmd("ATFI", 8000);
+            if (!fi.contains("OK")) {
+                // Bazi beyinler standart disi anahtar bayt yollar: kontrolu kapatip bir kez daha dene
+                e.cmd("ATKW0");
+                e.cmd("ATPC");
+                sleep(6000);
+                fi = fi.replace("\n", " ") + " / ATKW0 sonrasi: " + e.cmd("ATFI", 8000);
+            }
             if (pw != null) pw.println("ATSP" + p + " + ATSH" + header + " + ATFI -> " + fi.replace("\n", " | "));
             log("ATFI " + header + ": " + fi.replace("\n", " "));
         }
+    }
+
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
     }
 
     private void switchToPsa(Elm e, boolean openSession) throws IOException {

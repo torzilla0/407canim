@@ -43,3 +43,8 @@ Tanimlar [prototux/PSA-RE](https://github.com/prototux/PSA-RE) projesinden (Apac
 ## Konsol
 
 Elle komut gondermek icin (ornek: `ATRV`, `0105`, `ATSH8110F1`, `10C0`, `21A0`). Engelli servisler: `04`, `14` (kod silme), `11` (reset), `27` (guvenlik), `2E`, `2F`, `30`, `31`, `34`-`37`, `3B`, `3D` (yazma/kontrol), `1002` (programlama), `ATPP`.
+
+
+## Aktüatör testi (tek istisna)
+
+Uygulama sadece okuma yapar; tek istisna "Turbo vakum valfi testi" düğmesidir. Bu düğme onay alındıktan sonra, araç dururken ve motor kapalıyken ya da rölantideyken, motor beynine `30 70 07` (turbo basınç valfi, kısa süreli ayar) gönderir, 15 sn boyunca turbo verilerini kaydeder ve her durumda `30 70 00` ile kontrolü beyne geri verir. Sonuçlar `turbo_testi_*.csv` dosyasına yazılır. Konsoldan `30` ile başlayan komutlar hâlâ engellidir.

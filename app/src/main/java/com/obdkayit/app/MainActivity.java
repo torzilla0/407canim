@@ -122,6 +122,12 @@ public class MainActivity extends Activity {
 
         root.addView(button("Dosyalari paylas", v -> shareFiles()));
 
+        TextView at = new TextView(this);
+        at.setText("Aktuator testi (araca komut gonderir, onay ister)");
+        at.setPadding(0, dp(12), 0, 0);
+        root.addView(at);
+        root.addView(button("Turbo vakum valfi testi", v -> turboTest()));
+
         TextView ct = new TextView(this);
         ct.setText("Komut konsolu (sadece okuma; yazma komutlari engellenir)");
         ct.setPadding(0, dp(12), 0, 0);
@@ -911,5 +917,132 @@ public class MainActivity extends Activity {
         String r = b.toString().replaceAll("_+$", "");
         return r.length() > 40 ? r.substring(0, 40).replaceAll("_+$", "") : r;
     }
+
+    // ---------------------------------------------------------------- turbo valf testi
+    // Uygulamanin araca gonderdigi TEK kontrol komutu: 30 70 07 (turbo basinc valfi, kisa sureli ayar)
+    // ve her durumda ardindan 30 70 00 (kontrolu beyne geri ver). Konsol bu komutlari hala engeller.
+
+    private static final String TURBO_TEST_START = "307007";
+    private static final String TURBO_TEST_STOP = "307000";
+
+    private void turboTest() {
+        if (elm == null) { toast("Once baglan"); return; }
+        if (logging) { toast("Once kaydi durdur"); return; }
+        new AlertDialog.Builder(this)
+                .setTitle("Turbo vakum valfi testi")
+                .setMessage("Motor beynine turbo basinc valfini kisa sure calistirmasini soyler (30 70 07). "
+                        + "Uygulamanin araca gonderdigi tek kontrol komutu budur.\n\n"
+                        + "Kosullar: arac duruyor, el freni cekili, vites bosta. Motor kapali (kontak acik) ya da rolantide olmali; "
+                        + "uygulama bunu kontrol eder.\n\n"
+                        + "Motor kapaliyken vakum olmadigindan valf tiklar ama turbo kanadi oynamayabilir. Rolantide vakum vardir.\n\n"
+                        + "Test en fazla 15 sn surer, sonunda kontrol beyne geri verilir (30 70 00). Beyin kabul etmezse hicbir sey degismez.")
+                .setPositiveButton("Testi baslat", (d, w) -> worker.execute(this::runTurboTest))
+                .setNegativeButton("Vazgec", null)
+                .show();
+    }
+
+    static Double val(int lid, int[] data, String name) {
+        if (data == null) return null;
+        for (String[] v : Sid803.decode(lid, data)) {
+            if (v[0].equals(name)) {
+                try { return Double.parseDouble(v[1].trim()); } catch (Exception ex) { return null; }
+            }
+        }
+        return null;
+    }
+
+    private void turboRow(Elm e, PrintWriter pw, long t0, String phase, String resp, List<Double> repeats) throws IOException {
+        int[] c3 = Obd.payload(e.cmd("21C3", 2000), "61C3");
+        int[] c0 = Obd.payload(e.cmd("21C0", 2000), "61C0");
+        Double rep = val(0xC3, c3, "TURBO_POSITION_REPEAT");
+        if (rep != null && repeats != null) repeats.add(rep);
+        pw.println(new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date()) + ","
+                + String.format(Locale.US, "%.2f", (System.currentTimeMillis() - t0) / 1000.0) + "," + phase + ","
+                + fmt(val(0xC3, c3, "OPENING_CYCLIC_RATIO_TURBO_PRESSURE_SOLENOID")) + ","
+                + fmt(val(0xC3, c3, "TURBO_POSITION_REFERENCE_VALUE")) + ","
+                + fmt(rep) + ","
+                + fmt(val(0xC0, c0, "TURBO_PRESSURE")) + ","
+                + fmt(val(0xC0, c0, "ENGINE_SPEED")) + ","
+                + (resp == null ? "" : resp.replace("\n", " ").replace(",", " ")));
+        pw.flush();
+        final String txt = "Turbo testi (" + phase + ")\nValf sinyali: " + fmt(val(0xC3, c3, "OPENING_CYCLIC_RATIO_TURBO_PRESSURE_SOLENOID"))
+                + " %\nKonum kopyasi: " + fmt(rep) + " %\nTurbo basinci: " + fmt(val(0xC0, c0, "TURBO_PRESSURE")) + " mbar";
+        runOnUiThread(() -> live.setText(txt));
+    }
+
+    private static String fmt(Double d) {
+        return d == null ? "" : String.format(Locale.US, "%.2f", d);
+    }
+
+    private void runTurboTest() {
+        Elm e = elm;
+        File f = new File(dir, "turbo_testi_" + stamp() + ".csv");
+        boolean started = false;
+        try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+            ensureClean(e);
+            setStatus("Turbo testi: PSA baglantisi kuruluyor (6-15 sn)...");
+            switchToPsa(e, true);
+
+            int[] c0 = Obd.payload(e.cmd("21C0", 2000), "61C0");
+            int[] c4 = Obd.payload(e.cmd("21C4", 2000), "61C4");
+            Double rpm = val(0xC0, c0, "ENGINE_SPEED");
+            Double spd = val(0xC4, c4, "VEHICLE_SPEED");
+            if (rpm == null || spd == null) {
+                setStatus("Turbo testi iptal: devir/hiz okunamadi, hicbir komut gonderilmedi");
+                f.delete();
+                return;
+            }
+            if (spd > 0 || rpm > 1100) {
+                setStatus(String.format(Locale.US, "Turbo testi iptal: arac durmali ve motor kapali/rolantide olmali (devir %.0f, hiz %.0f)", rpm, spd));
+                f.delete();
+                return;
+            }
+
+            pw.println("zaman,saniye,asama,turbo_valf_sinyali_pct,turbo_konum_istenen_pct,turbo_konum_kopya_pct,turbo_basinci_mbar,devir_rpm,cevap");
+            long t0 = System.currentTimeMillis();
+            List<Double> before = new ArrayList<>(), during = new ArrayList<>(), after = new ArrayList<>();
+            for (int i = 0; i < 5; i++) turboRow(e, pw, t0, "once", null, before);
+
+            started = true;
+            String r = e.cmd(TURBO_TEST_START, 3000);
+            log("Turbo testi baslatma (30 70 07) cevabi: " + r.replace("\n", " "));
+            boolean accepted = r.replace(" ", "").contains("7070");
+            turboRow(e, pw, t0, "baslatma", r, during);
+            if (!accepted) {
+                setStatus("Turbo testi: beyin komutu kabul etmedi (" + r.replace("\n", " ") + "). Hicbir sey degismedi.");
+            } else {
+                setStatus("Turbo testi suruyor (15 sn)... valften tik sesi gelebilir");
+                long end = System.currentTimeMillis() + 15000;
+                while (System.currentTimeMillis() < end) turboRow(e, pw, t0, "test", null, during);
+            }
+
+            String s = e.cmd(TURBO_TEST_STOP, 3000);
+            started = false;
+            log("Turbo testi bitirme (30 70 00) cevabi: " + s.replace("\n", " "));
+            turboRow(e, pw, t0, "bitirme", s, null);
+            for (int i = 0; i < 5; i++) turboRow(e, pw, t0, "sonra", null, after);
+
+            if (accepted) {
+                double bMin = min(before), bMax = max(before), dMin = min(during), dMax = max(during);
+                String sum = String.format(Locale.US,
+                        "Turbo testi bitti. Konum kopyasi once %.2f-%.2f %%, test sirasinda %.2f-%.2f %%: %s",
+                        bMin, bMax, dMin, dMax,
+                        (dMax - dMin) > 2 || Math.abs(dMax - bMax) > 2 ? "DEGISTI (aktuator tepki veriyor)" : "degismedi");
+                setStatus(sum);
+                pw.println("# " + sum);
+            }
+        } catch (IOException ex) {
+            setStatus("Turbo testi hatasi: " + ex.getMessage());
+        } finally {
+            if (started) {
+                try { e.cmd(TURBO_TEST_STOP, 3000); log("Turbo testi: kontrol beyne geri verildi (30 70 00)"); }
+                catch (IOException ignored) { }
+            }
+        }
+        askDescription(f, "Turbo testi");
+    }
+
+    private static double min(List<Double> l) { double m = Double.MAX_VALUE; for (double d : l) m = Math.min(m, d); return l.isEmpty() ? Double.NaN : m; }
+    private static double max(List<Double> l) { double m = -Double.MAX_VALUE; for (double d : l) m = Math.max(m, d); return l.isEmpty() ? Double.NaN : m; }
 
 }

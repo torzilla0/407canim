@@ -505,6 +505,9 @@ public class MainActivity extends Activity {
         worker.execute(() -> runLogging(withPsa));
     }
 
+    /** SID803'te cevap veren ama PSA-RE'de tanimi olmayan bloklar (C7 canli degisiyor). */
+    private static final int[] RAW_LIDS = {0xC7, 0x8A, 0xD1, 0xF0, 0xF1};
+
     /** Yavas degisen / buyuk bloklar: her 10 satirda bir okunur (kayit hizi icin). */
     private static final Set<Integer> SLOW_LIDS = new HashSet<>(Arrays.asList(
             0xCA, 0xC5, 0xB0, 0xFF, 0x87, 0xCF));
@@ -545,6 +548,12 @@ public class MainActivity extends Activity {
                 }
             }
 
+            if (!withPsa && !isCan && Obd.payload(e.cmd("010C", 3000), "410C") == null) {
+                // Onceki PSA oturumundan kalmis olabilir: standart moda temiz donus
+                log("Standart cevap yok, standart moda donuluyor...");
+                initGeneric(false);
+            }
+
             List<Integer> pids = new ArrayList<>();
             if (!psaOnly) {
                 if (supported.isEmpty()) {
@@ -561,9 +570,19 @@ public class MainActivity extends Activity {
                 }
             }
 
+            // Anlami bilinmeyen ama cevap veren bloklar: ham hex olarak kaydedilir (sonradan cozulebilsin)
+            List<Integer> rawLids = new ArrayList<>();
+            if (psaOnly) {
+                for (int lid : RAW_LIDS) {
+                    String hx = String.format(Locale.US, "%02X", lid);
+                    if (Obd.rawMatch(e.cmd("21" + hx, 3000), "61" + hx) != null) rawLids.add(lid);
+                }
+            }
+
             StringBuilder head = new StringBuilder("zaman,saniye");
             for (int p : pids) head.append(',').append(Obd.name(p));
             for (int lid : lids) for (String c : Sid803.columns(lid)) head.append(',').append(c);
+            for (int lid : rawLids) head.append(',').append(String.format(Locale.US, "%02X_ham_hex", lid));
             head.append(",yeniden_baglanma");
             pw.println(head);
 
@@ -599,6 +618,13 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (!psaOnly) switchToGeneric(e);
+                }
+                for (int lid : rawLids) {
+                    if (!logging) break;
+                    String hx = String.format(Locale.US, "%02X", lid);
+                    String raw = (lid == 0xC7 || rows % 10 == 0)
+                            ? Obd.rawMatch(e.cmd("21" + hx, 2000), "61" + hx) : null;
+                    row.append(',').append(raw == null ? "" : raw);
                 }
                 row.append(',').append(reconnects);
                 if (!logging) break;

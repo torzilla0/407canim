@@ -1,0 +1,73 @@
+# Araç geçmişi: Peugeot 407 2.0 HDi (2005)
+
+Bu dosya aracın teşhis geçmişini tutar. Her ölçüm oturumundan sonra yeni bir bölüm eklenir ve ham dosyalar `kayitlar/<tarih>/` klasörüne konur. En yeni oturum en üstte.
+
+## Araç ve beyin kimliği
+
+| Bilgi | Değer | Kaynak |
+|---|---|---|
+| Motor beyni | Siemens SID803 (HDI_SID803) | FAPLite, 21 80 |
+| PSA parça no | 9655041480 | 21 80 |
+| Kalibrasyon (mod 09) | 9655 7700 99 | 09 04 |
+| Yazılım referansı | 636108 | 21 FE |
+| Protokol | ISO 14230-4 KWP fast (K-line), protokol 5 | ATDP |
+| Motor beyni adresi | 0x10. İkinci bir beyin 0xA4'ten cevap veriyor (tanımlanmadı) | ATH1 ile 0100 |
+| VIN | Okunamadı (09 02 desteklenmiyor) | |
+
+**Bağlantı yöntemi:** `ATPC`, 6 sn bekleme, `ATSP5`, `ATSH8110F1`, `ATKW0`, `ATFI` (BUS INIT: OK), sonra `10C0` (50 C0). Genel OBD başlatmasıyla açılan oturumda 21xx, 1A ve 10 servisleri `7F .. 11` (desteklenmiyor) cevabı veriyor.
+
+**Cevap veren 21xx blokları:** 80, 8A, A0, B0, C0, C3, C4, C5, C6, C7, C8, CA, CC, D1, E1, F0, F1, FE, FF. PSA-RE'de tanımı olmayanlar (C7, 8A, F0, F1, E1) uygulamada ham hex olarak kaydediliyor.
+
+## Arıza kodları
+
+| Kod | Anlam (PSA-RE) | İlk görülme | Durum baytı | Son görülme |
+|---|---|---|---|---|
+| P1351 | Ön/son ısıtma rölesi devresi | önceki deneme (Torque) | 28 | 2026-12-17 |
+| P1598 | Soğutma devresi by-pass elektrovalfi | önceki deneme (Torque) | 28 | 2026-12-17 |
+| P1614 | Hız sınırlayıcı sert nokta anahtarı | önceki deneme (Car Scanner) | 28 | 2026-12-17 |
+| P1644 | Hız sınırlayıcı sert nokta anahtarı | önceki deneme (Car Scanner) | 28 | 2026-12-17 |
+| P0102 | Hava akış (MAF) sensörü sinyali | 2026-12-17 | 13 | 2026-12-17 |
+| P0113 | Emme havası sıcaklık sinyali (MAF içi) | 2026-12-17 | 13 | 2026-12-17 |
+| P2562 | Turbo konum kopya sinyali | 2026-12-17 | 28 | 2026-12-17 |
+| P0299 | Turbo basınç sinyali (yetersiz basınç) | 2026-12-17 | 28 | 2026-12-17 |
+
+Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanmadı.
+
+## Referans ölçümler (rölanti)
+
+| Değer | 2026-12-17 19:22 | Önceki deneme (FAPLite) |
+|---|---|---|
+| Devir | 768 rpm | |
+| Su sıcaklığı | 66 °C (ısınmamış) | |
+| Akü | 14.24 V | 14.35 V |
+| Enjektör 1 düzeltme | %95.16 | %95.94 |
+| Enjektör 2 düzeltme | %106.86 | %106.08 |
+| Enjektör 3 düzeltme | %105.30 | %103.74 |
+| Enjektör 4 düzeltme | %90.48 | %91.26 |
+| Ray basıncı istenen / ölçülen | 258.7 / 258.7 bar | |
+| Hava akışı istenen / ölçülen | 561 / 436 mg/strok | |
+| Turbo basıncı istenen / ölçülen | 1001 / 874 mbar | 895 mbar |
+| Atmosfer basıncı | 894.6 mbar | |
+| Turbo konum istenen / kopya | %87.8 / %10.5 (ölçekleri farklı) | |
+| EGR konum istenen / kopya | %0 / %0.35 | |
+| Yakıt sıcaklığı | 43 °C | |
+| Emme havası (MAF içi / manifold) | 30 / 25 °C | |
+| Klima gaz basıncı | 4.13 bar | 6.93 bar |
+
+## Açık sorular
+
+- P0299 ve P2562: turbo, gaz verilince istenen basınca ve konuma ulaşıyor mu? Tam gazlı sürüş kaydı gerekiyor.
+- P0102 ve P0113: MAF sensörü yük altında istenen hava akışını takip ediyor mu, ani düşüşler var mı?
+- Enjektör düzeltmeleri ısınmış motorda ve sürüş boyunca sabit mi kalıyor?
+- 0xA4 adresindeki ikinci beyin hangisi?
+
+## Oturumlar
+
+### 2026-12-17: ilk ölçümler
+
+- 18:51: Standart OBD taraması tamamlandı, 6 kod okundu. PSA bağlantısı kurulamadı (protokol aramada zaman aşımı).
+- 19:10: `ATFI` ile ilk deneme BUS INIT: ERROR verdi (oturum açıktı).
+- 19:17: Konsol testi. Genel oturumda PSA servisleri `7F .. 11` döndü. 0100 isteğine 0x10 ve 0xA4 cevap verdi.
+- 19:22: Tam tarama başarılı. `ATKW0` ile hızlı başlatma OK, 8 PSA kodu ve 19 blok okundu. Rölanti değerleri yukarıdaki tabloda.
+- 19:25 ve 19:28: İki kısa kayıt boş kaldı (uygulama hatası: PSA oturumundan sonra standart sorgular cevapsız). Build-6 ve sonrasında düzeltildi.
+- Ham dosyalar: `kayitlar/2026-12-17/`

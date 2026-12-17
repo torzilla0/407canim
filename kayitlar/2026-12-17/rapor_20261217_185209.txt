@@ -1,0 +1,71 @@
+OBD Kayit tam tarama  Thu Dec 17 18:52:09 GMT+03:00 2026
+Cihaz: 00:1D:A5:07:D1:06
+
+== Adaptor ==
+ATI -> ELM327 v1.5
+AT@1 -> OBDII to RS232 Interpreter
+ATDP -> AUTO, ISO 14230-4 (KWP FAST)
+ATDPN -> A5
+ATRV -> 14.2V
+
+== Desteklenen PID'ler (mod 01) ==
+0100 -> 4100983B0011
+0120 -> 4120A0000000
+Destekli: 01 04 05 0B 0C 0D 0F 10 1C 21 23 
+
+== Anlik degerler ==
+01_ham = 06068000   [410106068000 | 410100040000]
+04_motor_yuku_yuzde = 20.78   [410435 | 7F0111]
+05_su_sicakligi_C = 56   [410560 | 7F0111]
+0B_emme_turbo_basinci_kPa = 89   [410B59 | 7F0111]
+0C_devir_rpm = 785.00   [410C0C44 | 7F0111]
+0D_hiz_kmh = 0   [410D00 | 7F0111]
+0F_emme_havasi_C = 10   [410F32 | 7F0111]
+10_MAF_g_s = 11.51   [4110047F | 7F0111]
+1C_ham = 06   [411C06 | 411C06]
+21_arizali_km = 0   [41210000 | 7F0111]
+23_rail_basinci_kPa = 27170   [41230A9D | 7F0111]
+
+== Arac kimligi (mod 09) ==
+0900 -> 49000130000000 | 49000130000000   ascii: I0I0
+0902 -> 7F0912 | 7F0911   ascii: 
+0904 -> 49040139363535 | 49040237373030 | 49040339390000 | 49040400000000   ascii: I9655I7700I99I
+0906 -> 7F0912   ascii: 
+090A -> 7F0912 | 7F0911   ascii: 
+
+== Ariza kodlari ==
+Kayitli: [P1351, P1598, P0102, P0113, P2562, P0299]   [43135115980102 | 43011325620299]
+Bekleyen: yok   [7F0711]
+Kalici: yok   [7F0A11 | 7F0A11]
+
+== Donmus kare (mod 02) ==
+020200 -> 4202001351 | 4202000000
+04_motor_yuku_yuzde = 0.00   [42040000 | 42040000]
+05_su_sicakligi_C = 29   [42050045]
+0B_emme_turbo_basinci_kPa = 90   [420B005A]
+0C_devir_rpm = 0.00   [420C000000 | 420C000000]
+0D_hiz_kmh = 0   [420D0000 | 420D0000]
+0F_emme_havasi_C =    [7F0212]
+10_MAF_g_s = 0.30   [421000001E]
+23_rail_basinci_kPa = 210   [4223000015]
+
+== PSA KWP taramasi (sadece okuma) ==
+
+-- Baslik 8110F1 --
+10C0 -> SEARCHING... | TIMEOUT
+1081 -> STOPPED
+1A80 -> SEARCHING... | TIMEOUT
+2180 -> STOPPED
+
+-- Baslik 8111F1 --
+10C0 -> SEARCHING... | TIMEOUT
+1081 -> STOPPED
+1A80 -> SEARCHING... | TIMEOUT
+2180 -> STOPPED
+
+-- Baslik 8112F1 --
+10C0 -> SEARCHING... | TIMEOUT
+1081 -> STOPPED
+1A80 -> SEARCHING... | TIMEOUT
+2180 -> STOPPED
+Hicbir PSA adresinden cevap gelmedi.

@@ -133,7 +133,7 @@ Kayıtta okuma sıklığı: 20 satırda bir.
 
 ### CA: Partikül filtresi ve sürüş istatistiği
 
-Kayıtta okuma sıklığı: 20 satırda bir. Araçta partikül filtresi olmayabilir; filtre ve sürüş yüzdesi alanları şüpheli (hepsi aynı ham değer).
+Kayıtta okuma sıklığı: 20 satırda bir. Araçta partikül filtresi olmayabilir; filtre ve sürüş yüzdesi alanları şüpheli (hepsi aynı ham değer). Katalizör sonrası 100.4 °C ve egzoz fark basıncı ~1108 mbar, internetteki başka bir SID803A raporunda da birebir aynı; bunlar büyük ihtimalle sabit varsayılan değer.
 
 | Parametre | Anlamı | Bayt (bit) | Formül | Birim | Örnek | Not |
 |---|---|---|---|---|---|---|

@@ -59,7 +59,7 @@ NOTE = {
  ('C3','TURBO_POSITION_REPEAT'):'İstenenle aynı ölçekte değil, doğrudan karşılaştırma yapma',
  ('C3','REFRIGERANT_CIRCUIT_PRESSURE'):'FAPLite formülüyle aynı',
 }
-DUBIOUS_LIDS = {'FF':'Bütün baytlar FF geliyor; değerler anlamsız', 'CA':'Araçta partikül filtresi olmayabilir; filtre ve sürüş yüzdesi alanları şüpheli (hepsi aynı ham değer)',
+DUBIOUS_LIDS = {'FF':'Bütün baytlar FF geliyor; değerler anlamsız', 'CA':'Araçta partikül filtresi olmayabilir; filtre ve sürüş yüzdesi alanları şüpheli (hepsi aynı ham değer). Katalizör sonrası 100.4 °C ve egzoz fark basıncı ~1108 mbar, internetteki başka bir SID803A raporunda da birebir aynı; bunlar büyük ihtimalle sabit varsayılan değer',
                 'A0':'Konfigürasyon bitleri; ham kod olarak tutuluyor, anlamları doğrulanmadı', 'D1':'Çoğu alan tanımsız'}
 
 # rapor ornek degerleri

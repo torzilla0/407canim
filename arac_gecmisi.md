@@ -1,6 +1,6 @@
 # Araç geçmişi: Peugeot 407 2.0 HDi (2005)
 
-Bu dosya aracın teşhis geçmişini tutar. Her ölçüm oturumundan sonra yeni bir bölüm eklenir ve ham dosyalar `kayitlar/<tarih>/` klasörüne konur. En yeni oturum en üstte. Aracın verdiği her değerin anlamı ve formülü: [veri_sozlugu.md](veri_sozlugu.md). Yapılacak ölçüm senaryoları: [senaryolar.md](senaryolar.md).
+Bu dosya aracın teşhis geçmişini tutar. Her ölçüm oturumundan sonra yeni bir bölüm eklenir ve ham dosyalar `kayitlar/<tarih>/` klasörüne konur. En yeni oturum en üstte. Aracın verdiği her değerin anlamı ve formülü: [veri_sozlugu.md](veri_sozlugu.md). Yapılacak ölçüm senaryoları: [senaryolar.md](senaryolar.md). Veri kaynakları: [kaynaklar.md](kaynaklar.md).
 
 ## Araç ve beyin kimliği
 

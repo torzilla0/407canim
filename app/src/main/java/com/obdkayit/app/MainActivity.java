@@ -505,109 +505,158 @@ public class MainActivity extends Activity {
         worker.execute(() -> runLogging(withPsa));
     }
 
+    /** Yavas degisen / buyuk bloklar: her 10 satirda bir okunur (kayit hizi icin). */
+    private static final Set<Integer> SLOW_LIDS = new HashSet<>(Arrays.asList(
+            0xCA, 0xC5, 0xB0, 0xFF, 0x87, 0xCF));
+
+    /** PSA oturumunu ac ve cevap veren bloklari bul. */
+    private List<Integer> openPsaAndProbe(Elm e) throws IOException {
+        List<Integer> lids = new ArrayList<>();
+        switchToPsa(e, true);
+        for (int lid : Sid803.LIVE_LIDS) {
+            String hx = String.format(Locale.US, "%02X", lid);
+            if (Obd.payload(e.cmd("21" + hx, 3000), "61" + hx) != null) lids.add(lid);
+        }
+        return lids;
+    }
+
     private void runLogging(boolean withPsa) {
         Elm e = elm;
         File f = new File(dir, "surus_" + stamp() + ".csv");
         try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
-            e.setTraffic(null);   // kayitta iletisim dosyasini sisirme
-            if (supported.isEmpty()) {
-                setStatus("Desteklenen PID'ler bulunuyor...");
-                for (int base = 0; base <= 0xE0; base += 0x20) {
-                    String r = e.cmd(String.format(Locale.US, "01%02X", base), 6000);
-                    if (!Obd.addSupported(r, base, supported)) break;
-                }
-            }
-            List<Integer> pids = new ArrayList<>();
-            for (int p : supported) {
-                if (SKIP_IN_LOG.contains(p)) continue;
-                // PSA verisi okunurken standart taraftan sadece temel PID'ler (kayit hizi icin)
-                if (withPsa && !LOG_WITH_PSA.contains(p)) continue;
-                pids.add(p);
-            }
-
-            // PSA bloklarindan cevap verenleri bul
+            // iletisim dosyasi kayit sirasinda da yazilir (sorun cikarsa nedenini gorebilmek icin)
             List<Integer> lids = new ArrayList<>();
-            stayOnPsa = false;
+            boolean psaOnly = false;
             if (withPsa) {
-                switchToPsa(e, true);
-                for (int lid : Sid803.LIVE_LIDS) {
-                    String hx = String.format(Locale.US, "%02X", lid);
-                    if (Obd.payload(e.cmd("21" + hx, 3000), "61" + hx) != null) lids.add(lid);
+                setStatus("PSA baglantisi kuruluyor (6-15 sn)...");
+                lids = openPsaAndProbe(e);
+                if (lids.isEmpty()) {
+                    log("PSA ilk denemede cevap vermedi, tekrar deneniyor...");
+                    lids = openPsaAndProbe(e);
                 }
-                if (!isCan && !lids.isEmpty()
-                        && Obd.payload(e.cmd("010C", 2000), "410C") != null) {
-                    stayOnPsa = true;   // ayni beyin standart PID'lere de cevap veriyor: baslik degistirmeye gerek yok
-                    log("Standart PID'ler de PSA basligiyla okunuyor (daha hizli)");
+                if (!lids.isEmpty() && !isCan) {
+                    psaOnly = true;   // K-line: baslik degistirmeden sadece PSA bloklari (devir, hiz, su, turbo zaten icinde)
+                    log("PSA kaydi: " + lids.size() + " blok, sadece PSA basligi kullaniliyor");
+                } else if (lids.isEmpty()) {
+                    log("PSA bloklarindan cevap gelmedi, sadece standart veri kaydediliyor");
+                    if (isCan) switchToGeneric(e); else initGeneric(false);
                 } else {
                     switchToGeneric(e);
                 }
-                if (lids.isEmpty()) log("PSA bloklarindan cevap gelmedi, sadece standart veri kaydediliyor");
+            }
+
+            List<Integer> pids = new ArrayList<>();
+            if (!psaOnly) {
+                if (supported.isEmpty()) {
+                    setStatus("Desteklenen PID'ler bulunuyor...");
+                    for (int base = 0; base <= 0xE0; base += 0x20) {
+                        String r = e.cmd(String.format(Locale.US, "01%02X", base), 6000);
+                        if (!Obd.addSupported(r, base, supported)) break;
+                    }
+                }
+                for (int p : supported) {
+                    if (SKIP_IN_LOG.contains(p)) continue;
+                    if (withPsa && !LOG_WITH_PSA.contains(p)) continue;
+                    pids.add(p);
+                }
             }
 
             StringBuilder head = new StringBuilder("zaman,saniye");
             for (int p : pids) head.append(',').append(Obd.name(p));
             for (int lid : lids) for (String c : Sid803.columns(lid)) head.append(',').append(c);
+            head.append(",yeniden_baglanma");
             pw.println(head);
 
             setStatus("KAYIT: " + f.getName() + " (" + pids.size() + " PID"
                     + (lids.isEmpty() ? "" : " + " + lids.size() + " PSA blok") + ")");
             long t0 = System.currentTimeMillis();
-            int rows = 0;
+            int rows = 0, misses = 0, reconnects = 0;
             SimpleDateFormat tf = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
+            java.util.Map<String, String> last = new java.util.HashMap<>();
             while (logging) {
                 StringBuilder row = new StringBuilder();
                 row.append(tf.format(new Date())).append(',')
                         .append(String.format(Locale.US, "%.2f", (System.currentTimeMillis() - t0) / 1000.0));
-                String rpm = "-", spd = "-", cool = "-", map = "-", maf = "-";
-                StringBuilder inj = new StringBuilder();
                 for (int p : pids) {
                     if (!logging) break;
                     String hx = String.format(Locale.US, "%02X", p);
                     String v = Obd.decode(p, Obd.payload(e.cmd("01" + hx, 2000), "41" + hx));
                     row.append(',').append(v);
-                    if (p == 0x0C) rpm = v;
-                    if (p == 0x0D) spd = v;
-                    if (p == 0x05) cool = v;
-                    if (p == 0x0B) map = v;
-                    if (p == 0x10) maf = v;
+                    last.put("01_" + hx, v);
                 }
                 if (!lids.isEmpty() && logging) {
-                    if (!stayOnPsa) switchToPsa(e, false);
+                    if (!psaOnly) switchToPsa(e, false);
                     for (int lid : lids) {
                         String hx = String.format(Locale.US, "%02X", lid);
-                        int[] data = Obd.payload(e.cmd("21" + hx, 2000), "61" + hx);
+                        int[] data = null;
+                        if (!SLOW_LIDS.contains(lid) || rows % 10 == 0) {
+                            data = Obd.payload(e.cmd("21" + hx, 2000), "61" + hx);
+                            if (data == null) misses++; else misses = 0;
+                        }
                         for (String[] v : Sid803.decode(lid, data)) {
                             row.append(',').append(v[1]);
-                            if (lid == 0xC8 && v[0].endsWith("FLOW_CORRECTION")) {
-                                inj.append(v[0].charAt(18)).append(':').append(v[1]).append(' ');
-                            }
+                            if (data != null) last.put(hx + "_" + v[0], v[1]);
                         }
                     }
-                    if (!stayOnPsa) switchToGeneric(e);
+                    if (!psaOnly) switchToGeneric(e);
                 }
+                row.append(',').append(reconnects);
                 if (!logging) break;
                 pw.println(row);
                 pw.flush();
                 rows++;
+
+                if (misses >= 4 && logging) {
+                    // Arka arkaya cevap yok: oturum dusmus olabilir, yeniden kur
+                    reconnects++;
+                    log("PSA cevap vermiyor, yeniden baglaniliyor (" + reconnects + ")...");
+                    setStatus("KAYIT: baglanti yenileniyor (" + reconnects + ")...");
+                    try {
+                        if (psaOnly || !isCan) switchToPsa(e, true); else switchToGeneric(e);
+                        if (!psaOnly) switchToGeneric(e);
+                    } catch (IOException ex) {
+                        log("Yeniden baglanma hatasi: " + ex.getMessage());
+                    }
+                    misses = 0;
+                }
+
                 double secs = (System.currentTimeMillis() - t0) / 1000.0;
                 final String txt = String.format(Locale.US,
-                        "Devir: %s rpm%nHiz: %s km/h%nSu: %s C%nEmme: %s kPa%nMAF: %s g/s%n%s%d satir, %.0f sn (%.2f satir/sn)",
-                        rpm, spd, cool, map, maf,
-                        inj.length() > 0 ? "Enjektor %: " + inj + "\n" : "",
-                        rows, secs, rows / Math.max(secs, 0.1));
+                        "Devir: %s rpm | Hiz: %s km/h | Su: %s C%n"
+                                + "Turbo: %s / istenen %s mbar%n"
+                                + "Hava: %s / istenen %s mg%n"
+                                + "Ray: %s / istenen %s bar | Pedal: %s %%%n"
+                                + "Enjektor 1-4: %s %s %s %s%n"
+                                + "%d satir, %.0f sn (%.2f satir/sn), yeniden baglanma: %d",
+                        pick(last, "C0_ENGINE_SPEED", "01_0C"), pick(last, "C4_VEHICLE_SPEED", "01_0D"),
+                        pick(last, "C0_COOLANT_TEMPERATURE", "01_05"),
+                        pick(last, "C0_TURBO_PRESSURE", null), pick(last, "C0_TURBO_PRESSURE_REFERENCE_VALUE", null),
+                        pick(last, "CC_MEASURED_AIR_FLOW", null), pick(last, "CC_AIR_FLOW_REFERENCE_VALUE", null),
+                        pick(last, "CC_MEASURED_FUEL_PRESSURE", null), pick(last, "CC_REFERENCE_FUEL_PRESSURE", null),
+                        pick(last, "C6_ACCELERATOR_PEDAL_POSITION", null),
+                        pick(last, "C8_CYLINDER_INJECTOR_1_FLOW_CORRECTION", null),
+                        pick(last, "C8_CYLINDER_INJECTOR_2_FLOW_CORRECTION", null),
+                        pick(last, "C8_CYLINDER_INJECTOR_3_FLOW_CORRECTION", null),
+                        pick(last, "C8_CYLINDER_INJECTOR_4_FLOW_CORRECTION", null),
+                        rows, secs, rows / Math.max(secs, 0.1), reconnects);
                 runOnUiThread(() -> live.setText(txt));
             }
-            setStatus("Kayit bitti: " + f.getName() + " (" + rows + " satir)");
+            setStatus("Kayit bitti: " + f.getName() + " (" + rows + " satir, " + reconnects + " yeniden baglanma)");
         } catch (IOException ex) {
             setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
         } finally {
             logging = false;
-            e.setTraffic(traffic);
             runOnUiThread(() -> {
                 bLog.setText("Kaydi baslat");
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }
+    }
+
+    private static String pick(java.util.Map<String, String> m, String k1, String k2) {
+        String v = m.get(k1);
+        if ((v == null || v.isEmpty()) && k2 != null) v = m.get(k2);
+        return v == null || v.isEmpty() ? "-" : v;
     }
 
     /**

@@ -508,9 +508,17 @@ public class MainActivity extends Activity {
     /** SID803'te cevap veren ama PSA-RE'de tanimi olmayan bloklar (C7 canli degisiyor). */
     private static final int[] RAW_LIDS = {0xC7, 0x8A, 0xD1, 0xF0, 0xF1};
 
-    /** Yavas degisen / buyuk bloklar: her 10 satirda bir okunur (kayit hizi icin). */
-    private static final Set<Integer> SLOW_LIDS = new HashSet<>(Arrays.asList(
-            0xCA, 0xC5, 0xB0, 0xFF, 0x87, 0xCF));
+    /** Hizli degisen bloklar (devir, hiz, turbo, hava, ray, pedal, turbo konumu): her satirda okunur. */
+    private static final Set<Integer> FAST_LIDS = new HashSet<>(Arrays.asList(
+            0xC0, 0xCC, 0xC3, 0xC6, 0xC4, 0xC7));
+    /** Orta hizli (enjektor duzeltmeleri, enjekte edilen miktar): 3 satirda bir. Gerisi 20 satirda bir. */
+    private static final Set<Integer> MED_LIDS = new HashSet<>(Arrays.asList(0xC8));
+
+    private static boolean due(int lid, int row) {
+        if (FAST_LIDS.contains(lid)) return true;
+        if (MED_LIDS.contains(lid)) return row % 3 == 0;
+        return row % 20 == 0;
+    }
 
     /** PSA oturumunu ac ve cevap veren bloklari bul. */
     private List<Integer> openPsaAndProbe(Elm e) throws IOException {
@@ -570,6 +578,23 @@ public class MainActivity extends Activity {
                 }
             }
 
+            // Hizlandirma: komut sonuna "1" eklenirse ELM327 tek cevabi alinca beklemeden doner (v1.3+).
+            // Adaptor desteklemiyorsa eksiz devam edilir.
+            String sfx = "";
+            if (psaOnly) {
+                long ta = System.currentTimeMillis();
+                String r0 = e.cmd("21C0", 2000);
+                long tb = System.currentTimeMillis();
+                String r1 = e.cmd("21C01", 2000);
+                long tc = System.currentTimeMillis();
+                if (Obd.payload(r1, "61C0") != null) {
+                    sfx = "1";
+                    log(String.format(Locale.US, "Hizli okuma acik: blok basina %d ms yerine %d ms", tb - ta, tc - tb));
+                } else {
+                    log("Adaptor hizli okumayi desteklemiyor, normal hizda devam (" + (tb - ta) + " ms/blok)");
+                }
+            }
+
             // Anlami bilinmeyen ama cevap veren bloklar: ham hex olarak kaydedilir (sonradan cozulebilsin)
             List<Integer> rawLids = new ArrayList<>();
             if (psaOnly) {
@@ -608,8 +633,8 @@ public class MainActivity extends Activity {
                     for (int lid : lids) {
                         String hx = String.format(Locale.US, "%02X", lid);
                         int[] data = null;
-                        if (!SLOW_LIDS.contains(lid) || rows % 10 == 0) {
-                            data = Obd.payload(e.cmd("21" + hx, 2000), "61" + hx);
+                        if (due(lid, rows)) {
+                            data = Obd.payload(e.cmd("21" + hx + sfx, 2000), "61" + hx);
                             if (data == null) misses++; else misses = 0;
                         }
                         for (String[] v : Sid803.decode(lid, data)) {
@@ -622,8 +647,8 @@ public class MainActivity extends Activity {
                 for (int lid : rawLids) {
                     if (!logging) break;
                     String hx = String.format(Locale.US, "%02X", lid);
-                    String raw = (lid == 0xC7 || rows % 10 == 0)
-                            ? Obd.rawMatch(e.cmd("21" + hx, 2000), "61" + hx) : null;
+                    String raw = due(lid, rows)
+                            ? Obd.rawMatch(e.cmd("21" + hx + sfx, 2000), "61" + hx) : null;
                     row.append(',').append(raw == null ? "" : raw);
                 }
                 row.append(',').append(reconnects);

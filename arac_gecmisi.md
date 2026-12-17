@@ -71,4 +71,11 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
 - 19:22: Tam tarama başarılı. `ATKW0` ile hızlı başlatma OK, 8 PSA kodu ve 19 blok okundu. Rölanti değerleri yukarıdaki tabloda.
 - 19:25 ve 19:28: İki kısa kayıt boş kaldı (uygulama hatası: PSA oturumundan sonra standart sorgular cevapsız). Build-6 ve sonrasında düzeltildi.
 - 23:44: CAN testi (S0). ATSP6 (500 kbit/s, 11 bit), başlık 6A8 / cevap 688: `10C0` ve `21C0` → `CAN ERROR`. Soketin standart CAN pinlerinde (6/14) 500 kbit/s CAN görünmüyor; motor beynine sadece K-line'dan ulaşılıyor.
+- 23:47: Tam tarama (açıklama "rölanti"). Konsoldan kalan CAN ayarları ve `ATH1` yüzünden standart kısım boş, PSA cevapları başlıklı geldiği için uygulama çözemedi; ham cevaplar dosyada duruyor. Build-14 ile düzeltildi (tarama öncesi adaptör sıfırlama).
+- 23:50: İlk gerçek sürüş kaydı (açıklama "kısa sürüş yurttan misbaşa"): 235 satır, 4 dk 49 sn, saniyede ~0.8 satır, hızlı okuma eki (`21xx1`) çalıştı, yeniden bağlanma yok. Su 42 → 57 °C, en yüksek hız 34 km/h, en yüksek devir 2848.
+  - Turbo: istenen basınç tam gazda 2108-2151 mbar, ölçülen en fazla 938 mbar (atmosfer 895). Neredeyse hiç basınç oluşmuyor.
+  - Turbo konum kopyası bütün sürüş boyunca sabit %10.54; istenen konum %68-100 arasında değişiyor.
+  - Hava akışı en fazla ~496 mg/strok, enjekte edilen yakıt en fazla ~30 mg/strok (düşük hava nedeniyle sınırlanmış görünüyor).
+  - Ray basıncı istenen ile ölçülen birbirini takip ediyor (en fazla ~949 bar).
+  - Yorum (kesin değil): P0299 ve P2562 kodlarıyla uyumlu. Turbo aktüatörüne vakum gelip gelmediği ve aktüatör çubuğunun hareket edip etmediği kontrol edilmeli.
 - Ham dosyalar: `kayitlar/2026-12-17/`

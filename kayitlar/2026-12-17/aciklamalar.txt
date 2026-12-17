@@ -1,0 +1,2 @@
+2026-12-17 23:48:39 | rapor_20261217_234705_rolanti.txt | iletisim_20261217_234308.txt | rölanti
+2026-12-17 23:56:06 | surus_20261217_235042_kisa_surus_yurttan_misbasaka.csv | iletisim_20261217_234308.txt | kisa sürüş yurttan misbaşaka

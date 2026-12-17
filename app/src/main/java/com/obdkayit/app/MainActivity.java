@@ -277,6 +277,17 @@ public class MainActivity extends Activity {
         e.cmd(first ? "ATSP0" : "ATSP" + protocolNum);
         if (first) setStatus("Araca baglaniliyor (protokol araniyor, 10-20 sn)...");
         String r = e.cmd("0100", 20000);
+        if (!first && Obd.payload(r, "4100") == null) {
+            // K-line'da beyin hemen yeniden baslatmayi kabul etmeyebilir: bekle, tekrar dene, olmazsa otomatik mod
+            try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
+            e.cmd("ATPC");
+            r = e.cmd("0100", 10000);
+            if (Obd.payload(r, "4100") == null) {
+                e.cmd("ATSP0");
+                r = e.cmd("0100", 20000);
+            }
+            log("Standart moda donus: " + (Obd.payload(r, "4100") != null ? "tamam" : "cevap yok, Baglan'a tekrar bas"));
+        }
         if (first) {
             String dpn = e.cmd("ATDPN").trim();
             if (dpn.length() >= 2 && dpn.charAt(0) == 'A') dpn = dpn.substring(1);   // "A5" = otomatik bulunan 5
@@ -394,7 +405,7 @@ public class MainActivity extends Activity {
                 e.cmd("ATFCSD300000");
                 e.cmd("ATFCSM1");
             } else {
-                e.cmd("ATPC");   // protokolu kapat, yeni baslikla yeniden init olsun
+                kLineInit(e, t[0], pw);
             }
             String session = null;
             for (String s : new String[]{"10C0", "1081"}) {
@@ -585,7 +596,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * K-line (KWP) uzerinde belirli bir beyne konusmak icin: protokolu sabitle (otomatik aramayi kapat),
+     * basligi ayarla, sonra ATFI ile hizli baslatma yap. Bilinen calisan sira: ATSP5, ATSH8110F1, ATFI.
+     */
+    private void kLineInit(Elm e, String header, PrintWriter pw) throws IOException {
+        String p = protocolNum.equals("0") ? "5" : protocolNum;
+        e.cmd("ATSP" + p);
+        e.cmd("ATSH" + header);
+        if (p.equals("4") || p.equals("5")) {
+            String fi = e.cmd("ATFI", 8000);
+            if (pw != null) pw.println("ATSP" + p + " + ATSH" + header + " + ATFI -> " + fi.replace("\n", " | "));
+            log("ATFI " + header + ": " + fi.replace("\n", " "));
+        }
+    }
+
     private void switchToPsa(Elm e, boolean openSession) throws IOException {
+        if (!isCan && openSession) {
+            kLineInit(e, psaHeader, null);
+        }
         e.cmd("ATSH" + psaHeader);
         if (isCan && psaRespFilter != null) e.cmd("ATCRA" + psaRespFilter);
         if (openSession && psaSession != null) e.cmd(psaSession, 3000);

@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
         root.addView(button("Baglan", v -> connect()));
         root.addView(button("Tam tarama (rapor + PSA)", v -> fullScan()));
         root.addView(button("Rehberli senaryo sec", v -> chooseGuide()));
+        root.addView(button("K-line adres taramasi (sadece okuma, ~3 dk)", v -> addrScan()));
 
         cbPsa = new CheckBox(this);
         cbPsa.setText("Kayitta PSA verilerini de oku (enjektor, turbo istenen/olculen, rail, FAP...)");
@@ -1084,6 +1085,72 @@ public class MainActivity extends Activity {
         return r.length() > 40 ? r.substring(0, 40).replaceAll("_+$", "") : r;
     }
 
+    // ---------------------------------------------------------------- K-line adres taramasi
+    // Soketin K-line hattinda (pin 7) motor beyni disinda cevap veren beyin var mi? Her adres icin sadece
+    // hizli baslatma (ATFI) ve okuma servisleri: 10 C0 / 10 81 (oturum), 21 80 ve 1A 80 (kimlik), 17 FF 00 (ariza kodlari).
+
+    static final String[] KLINE_ADDRS = {"10", "11", "12", "13", "17", "18", "19", "28", "29", "2A", "40", "58", "60", "A4", "D0"};
+
+    private void addrScan() {
+        if (elm == null) { toast("Once baglan"); return; }
+        if (logging) { toast("Once kaydi durdur"); return; }
+        if (isCan) { toast("Bu tarama K-line icin; arac CAN'de bagli gorunuyor"); return; }
+        final String tag = guideTag;
+        worker.execute(() -> {
+            Elm e = elm;
+            File f = new File(dir, "adresler_" + stamp() + ".txt");
+            List<String> found = new ArrayList<>();
+            try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+                ensureClean(e);
+                pw.println("K-line adres taramasi  " + new Date());
+                pw.println("Gonderilen servisler: ATFI, 10C0, 1081, 2180, 1A80, 17FF00 (hepsi okuma/oturum)");
+                e.cmd("ATH1");        // cevabin hangi adresten geldigi gorunsun
+                e.cmd("ATKW0");       // bu aracta anahtar bayt kontrolu kapaliyken baslatma calisiyor
+                int i = 0;
+                for (String a : KLINE_ADDRS) {
+                    i++;
+                    setStatus("Adres taramasi " + i + "/" + KLINE_ADDRS.length + ": 0x" + a + " (bulunan: " + found + ")");
+                    pw.println("\n-- Adres 0x" + a + " --");
+                    e.cmd("ATPC");
+                    sleep(6000);
+                    e.cmd("ATSP5");
+                    e.cmd("ATSH81" + a + "F1");
+                    String fi = e.cmd("ATFI", 8000);
+                    pw.println("ATFI -> " + fi.replace("\n", " | "));
+                    boolean init = fi.contains("OK");
+                    boolean alive = false;
+                    if (init) {
+                        for (String c : new String[]{"10C0", "1081", "2180", "1A80", "17FF00"}) {
+                            String r = e.cmd(c, 4000);
+                            pw.println(c + " -> " + r.replace("\n", " | "));
+                            String h = r.replace(" ", "").toUpperCase(Locale.US);
+                            if (!h.contains("NODATA") && !h.contains("ERROR") && h.matches("(?s).*[0-9A-F]{6,}.*")) alive = true;
+                            String asc = Obd.ascii(r);
+                            if (c.startsWith("21") || c.startsWith("1A")) {
+                                if (asc != null && asc.trim().length() > 3) pw.println("   ascii: " + asc.trim());
+                            }
+                        }
+                    }
+                    String verdict = !init ? "baslatma yok" : alive ? "CEVAP VERDI" : "baslatma OK, servis cevabi yok";
+                    pw.println("Sonuc: " + verdict);
+                    log("0x" + a + ": " + verdict);
+                    if (alive) found.add("0x" + a);
+                }
+                pw.println("\n== Ozet ==\nCevap veren adresler: " + (found.isEmpty() ? "yok" : found.toString()));
+                e.cmd("ATH0");
+                e.cmd("ATPC");
+                setStatus("Standart moda donuluyor...");
+                initGeneric(false);
+                psaHeader = null;   // bir sonraki PSA islemi motor beynini (0x10) yeniden secsin
+                psaSession = null;
+                setStatus("Adres taramasi bitti: " + (found.isEmpty() ? "cevap veren yok" : found) + " | " + f.getName());
+                askDescription(f, "Adres taramasi", tag);
+            } catch (IOException ex) {
+                setStatus("Adres taramasi hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- turbo valf testi
     // Uygulamanin araca gonderdigi TEK kontrol komutu: 30 70 07 (turbo basinc valfi, kisa sureli ayar)
     // ve her durumda ardindan 30 70 00 (kontrolu beyne geri ver). Konsol bu komutlari hala engeller.
@@ -1173,6 +1240,8 @@ public class MainActivity extends Activity {
             String r = e.cmd(TURBO_TEST_START, 3000);
             log("Turbo testi baslatma (30 70 07) cevabi: " + r.replace("\n", " "));
             boolean accepted = r.replace(" ", "").contains("7070");
+            String stat = turboStatus(r);
+            if (stat != null) { log("Turbo testi durum: " + stat); pw.println("# durum: " + stat); }
             turboRow(e, pw, t0, "baslatma", r, during);
             if (!accepted) {
                 String why = Obd.nrcText(r, 0x30);
@@ -1209,6 +1278,33 @@ public class MainActivity extends Activity {
             }
         }
         askDescription(f, "Turbo testi", null);
+    }
+
+    /** 70 70 xx yy cevabi (PSA-RE ioctl 70): xx = test durumu, yy = aktuator durumu. */
+    static String turboStatus(String resp) {
+        if (resp == null) return null;
+        String h = resp.replace(" ", "").replace("\r", "").toUpperCase(Locale.US);
+        int i = h.indexOf("7070");
+        if (i < 0) return null;
+        StringBuilder sb = new StringBuilder();
+        if (h.length() >= i + 6) {
+            switch (h.substring(i + 4, i + 6)) {
+                case "01": sb.append("kontrol suruyor"); break;
+                case "02": sb.append("islem tamam"); break;
+                case "04": sb.append("kontrol bitti: sorun var"); break;
+                case "11": sb.append("kontrol durduruldu"); break;
+                default: sb.append("durum ").append(h.substring(i + 4, i + 6));
+            }
+        }
+        if (h.length() >= i + 8) {
+            switch (h.substring(i + 6, i + 8)) {
+                case "01": sb.append(", aktuator sikismis (ayrik)"); break;
+                case "02": sb.append(", aktuator sikismis (bagli)"); break;
+                case "03": sb.append(", koruma devrede"); break;
+                default: break;
+            }
+        }
+        return sb.length() == 0 ? null : sb.toString();
     }
 
     private static double min(List<Double> l) { double m = Double.MAX_VALUE; for (double d : l) m = Math.min(m, d); return l.isEmpty() ? Double.NaN : m; }

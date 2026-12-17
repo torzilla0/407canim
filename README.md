@@ -58,3 +58,6 @@ Uygulama sadece okuma yapar; tek istisna "Turbo vakum valfi testi" düğmesidir.
 ## Rehberli senaryolar (build-20)
 "Rehberli senaryo seç" ile senaryolar.md'deki S1–S8, S11, S13 adım adım ekranda gösterilir. Bağlan / tarama / kayıt
 adımlarında tek düğme ilgili işi yapar. Açıklama penceresine senaryo adı (ör. "S8 3 vites tam gaz") hazır yazılır.
+
+## K-line adres taraması (build-23)
+"K-line adres taraması" düğmesi soketin K-line hattında (pin 7) motor beyni dışında cevap veren beyin arar. 15 adres sırayla denenir (0x10-0x13, 0x17-0x19, 0x28-0x2A, 0x40, 0x58, 0x60, 0xA4, 0xD0). Her adrese sadece hızlı başlatma ve okuma servisleri gider: `10 C0`, `10 81`, `21 80`, `1A 80`, `17 FF 00`. Sonuç `adresler_*.txt` dosyasına yazılır. Yaklaşık 3 dakika sürer. Kontak açık, motor kapalı yapılması önerilir.

@@ -221,4 +221,29 @@ final class Obd {
                 return null;
         }
     }
+
+    /** "7F <servis> <kod>" negatif cevabinin Turkce anlami (PSA-RE KWP-PSA2000 listesi). Yoksa null. */
+    static String nrcText(String resp, int service) {
+        if (resp == null) return null;
+        String h = resp.replace(" ", "").replace("\r", "").toUpperCase(Locale.US);
+        String key = String.format(Locale.US, "7F%02X", service);
+        int i = h.indexOf(key);
+        if (i < 0 || h.length() < i + 6) return null;
+        int code;
+        try { code = Integer.parseInt(h.substring(i + 4, i + 6), 16); } catch (NumberFormatException ex) { return null; }
+        String t;
+        switch (code) {
+            case 0x10: t = "genel red"; break;
+            case 0x11: t = "beyin bu servisi desteklemiyor"; break;
+            case 0x12: t = "alt fonksiyon/bicim gecersiz (kontrol parametresi yanlis olabilir)"; break;
+            case 0x21: t = "beyin mesgul, tekrar dene"; break;
+            case 0x22: t = "kosullar uygun degil (motor/hiz/sicaklik durumu ya da once baska adim gerekli)"; break;
+            case 0x31: t = "istek aralik disi (bu aktuator ya da parametre bu yazilimda yok)"; break;
+            case 0x33: t = "guvenlik erisimi gerekli (kilit acma 27 isteniyor; uygulama bunu yapmaz)"; break;
+            case 0x78: t = "istek alindi, cevap bekleniyor"; break;
+            case 0x80: t = "bu oturum tipinde desteklenmiyor (farkli teshis oturumu gerekli)"; break;
+            default: t = "bilinmeyen kod";
+        }
+        return String.format(Locale.US, "kod %02X = %s", code, t);
+    }
 }

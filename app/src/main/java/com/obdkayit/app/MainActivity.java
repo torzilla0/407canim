@@ -42,6 +42,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
 
     private static final String BT_CONNECT = "android.permission.BLUETOOTH_CONNECT";
+    private static final String LOC_FINE = "android.permission.ACCESS_FINE_LOCATION";
+    private static final String LOC_COARSE = "android.permission.ACCESS_COARSE_LOCATION";
     /** Kayitta atlanan PID'ler: bitmap'ler ve surus sirasinda degismeyen durum bilgileri. */
     private static final Set<Integer> SKIP_IN_LOG = new HashSet<>(Arrays.asList(
             0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0,
@@ -52,7 +54,16 @@ public class MainActivity extends Activity {
 
     private TextView status, live, logView;
     private Button bDevice, bLog;
-    private CheckBox cbPsa;
+    private CheckBox cbPsa, cbSensors;
+    private volatile boolean pendingLogStart = false;
+
+    // Rehberli senaryo
+    private LinearLayout guideBox;
+    private TextView guideText;
+    private Button guideAct;
+    private Guide.Scenario guide;
+    private int guideStep;
+    private volatile String guideTag;
     private EditText consoleIn;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -101,15 +112,33 @@ public class MainActivity extends Activity {
         status.setPadding(0, dp(6), 0, dp(6));
         root.addView(status);
 
+        guideBox = new LinearLayout(this);
+        guideBox.setOrientation(LinearLayout.VERTICAL);
+        guideBox.setPadding(dp(8), dp(8), dp(8), dp(8));
+        guideText = new TextView(this);
+        guideText.setTextSize(17);
+        guideBox.addView(guideText);
+        guideAct = button("Devam", v -> guideAction());
+        guideBox.addView(guideAct);
+        guideBox.addView(button("Rehberi kapat", v -> closeGuide()));
+        guideBox.setVisibility(android.view.View.GONE);
+        root.addView(guideBox);
+
         bDevice = button("Cihaz sec", v -> chooseDevice());
         root.addView(bDevice);
         root.addView(button("Baglan", v -> connect()));
         root.addView(button("Tam tarama (rapor + PSA)", v -> fullScan()));
+        root.addView(button("Rehberli senaryo sec", v -> chooseGuide()));
 
         cbPsa = new CheckBox(this);
         cbPsa.setText("Kayitta PSA verilerini de oku (enjektor, turbo istenen/olculen, rail, FAP...)");
         cbPsa.setChecked(true);
         root.addView(cbPsa);
+
+        cbSensors = new CheckBox(this);
+        cbSensors.setText("Kayda telefon sensorlerini ekle (GPS konum/hiz/rakim, ivme, basinc)");
+        cbSensors.setChecked(true);
+        root.addView(cbSensors);
 
         bLog = button("Kaydi baslat", v -> toggleLogging());
         root.addView(bLog);
@@ -195,6 +224,111 @@ public class MainActivity extends Activity {
 
     private static String stamp() {
         return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+    }
+
+    // ---------------------------------------------------------------- konum izni
+
+    private boolean hasLocationPermission() {
+        return Build.VERSION.SDK_INT < 23
+                || checkSelfPermission(LOC_FINE) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(LOC_COARSE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 2 && pendingLogStart) {
+            if (!hasLocationPermission()) toast("Konum izni yok: kayit GPS'siz basliyor (ivme ve basinc yine yazilir)");
+            if (!logging) toggleLogging();
+            pendingLogStart = false;
+            showGuide();
+        }
+    }
+
+    // ---------------------------------------------------------------- rehberli senaryo
+
+    private void chooseGuide() {
+        String[] names = new String[Guide.ALL.length];
+        for (int i = 0; i < names.length; i++) names[i] = Guide.ALL[i].title;
+        new AlertDialog.Builder(this)
+                .setTitle("Hangi senaryo?")
+                .setItems(names, (d, w) -> {
+                    guide = Guide.ALL[w];
+                    guideStep = 0;
+                    guideTag = guide.tag;
+                    showGuide();
+                })
+                .setNegativeButton("Vazgec", null)
+                .show();
+    }
+
+    private void closeGuide() {
+        guide = null;
+        guideTag = null;
+        showGuide();
+    }
+
+    private void showGuide() {
+        runOnUiThread(() -> {
+            if (guide == null) {
+                guideBox.setVisibility(android.view.View.GONE);
+                return;
+            }
+            guideBox.setVisibility(android.view.View.VISIBLE);
+            Guide.Step st = guide.steps[guideStep];
+            boolean lastStep = guideStep == guide.steps.length - 1;
+            guideText.setText(guide.title + "  |  Adim " + (guideStep + 1) + "/" + guide.steps.length + "\n\n" + st.text);
+            String label;
+            switch (st.act) {
+                case CONNECT: label = elm != null ? "Bagliyim, devam" : "Baglan"; break;
+                case SCAN: label = "Tam taramayi baslat"; break;
+                case LOG_START: label = logging ? "Kayit suruyor, devam" : "Kaydi baslat"; break;
+                case LOG_STOP: label = "Kaydi durdur"; break;
+                default: label = lastStep ? "Bitir" : "Yaptim, devam";
+            }
+            guideAct.setText(label);
+        });
+    }
+
+    private void nextGuideStep() {
+        if (guide == null) return;
+        guideStep++;
+        if (guideStep >= guide.steps.length) {
+            toast(guide.title + " tamamlandi");
+            guide = null;   // guideTag, sonradan gelen aciklama penceresi icin isi basladiginda alinmis oldu
+            guideTag = null;
+        }
+        showGuide();
+    }
+
+    private void guideAction() {
+        if (guide == null) return;
+        Guide.Step st = guide.steps[guideStep];
+        switch (st.act) {
+            case CONNECT:
+                if (elm == null) {
+                    if (device == null) { toast("Once 'Cihaz sec' ile adaptoru sec"); chooseDevice(); return; }
+                    connect();
+                }
+                nextGuideStep();
+                break;
+            case SCAN:
+                if (elm == null) { toast("Baglanti henuz kurulmadi; durum satirinda BAGLANDI yazmasini bekle"); return; }
+                if (logging) { toast("Once kaydi durdur"); return; }
+                fullScan();
+                nextGuideStep();
+                break;
+            case LOG_START:
+                if (elm == null) { toast("Baglanti henuz kurulmadi; durum satirinda BAGLANDI yazmasini bekle"); return; }
+                if (!logging) toggleLogging();
+                if (logging) nextGuideStep();   // konum izni soruluyorsa izin cevabindan sonra tekrar basilir
+                break;
+            case LOG_STOP:
+                if (logging) toggleLogging();
+                nextGuideStep();
+                break;
+            default:
+                nextGuideStep();
+        }
     }
 
     // ---------------------------------------------------------------- Bluetooth
@@ -333,6 +467,7 @@ public class MainActivity extends Activity {
     private void fullScan() {
         if (elm == null) { toast("Once baglan"); return; }
         if (logging) { toast("Once kaydi durdur"); return; }
+        final String tag = guideTag;
         worker.execute(() -> {
             File f = new File(dir, "rapor_" + stamp() + ".txt");
             try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
@@ -405,7 +540,7 @@ public class MainActivity extends Activity {
                 setStatus("Standart moda donuluyor...");
                 initGeneric(false);
                 setStatus("Tarama bitti: " + f.getName() + " | PSA: " + psaIds.size() + " tanimlayici");
-                askDescription(f, "Tam tarama");
+                askDescription(f, "Tam tarama", tag);
             } catch (IOException ex) {
                 setStatus("Tarama hatasi: " + ex.getMessage() + " (yarim rapor: " + f.getName() + ")");
             }
@@ -516,6 +651,14 @@ public class MainActivity extends Activity {
             return;
         }
         if (elm == null) { toast("Once baglan"); return; }
+        final boolean withSensors = cbSensors.isChecked();
+        if (withSensors && !hasLocationPermission() && !pendingLogStart) {
+            // Konum izni sorulur; cevap gelince kayit kendiliginden baslar (izin verilmezse GPS kolonlari bos kalir)
+            pendingLogStart = true;
+            requestPermissions(new String[]{LOC_FINE, LOC_COARSE}, 2);
+            return;
+        }
+        pendingLogStart = false;
         logging = true;
         bLog.setText("Kaydi durdur");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -526,7 +669,8 @@ public class MainActivity extends Activity {
             psaRespFilter = isCan ? "688" : null;
             psaSession = "10C0";
         }
-        worker.execute(() -> runLogging(withPsa));
+        final String tag = guideTag;
+        worker.execute(() -> runLogging(withPsa, withSensors, tag));
     }
 
     /** SID803'te cevap veren ama PSA-RE'de tanimi olmayan bloklar (C7 canli degisiyor). */
@@ -555,10 +699,16 @@ public class MainActivity extends Activity {
         return lids;
     }
 
-    private void runLogging(boolean withPsa) {
+    private void runLogging(boolean withPsa, boolean withSensors, String tag) {
         Elm e = elm;
         File f = new File(dir, "surus_" + stamp() + ".csv");
+        PhoneSensors sens = null;
         try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+            if (withSensors) {
+                sens = new PhoneSensors(this);
+                sens.start(hasLocationPermission());
+                log("Telefon sensorleri: GPS " + (sens.gpsOn ? "acik" : "kapali (izin yok)") + ", ivme " + sens.accelType);
+            }
             // iletisim dosyasi kayit sirasinda da yazilir (sorun cikarsa nedenini gorebilmek icin)
             ensureClean(e);
             List<Integer> lids = new ArrayList<>();
@@ -634,6 +784,7 @@ public class MainActivity extends Activity {
             for (int lid : lids) for (String c : Sid803.columns(lid)) head.append(',').append(c);
             for (int lid : rawLids) head.append(',').append(String.format(Locale.US, "%02X_ham_hex", lid));
             head.append(",yeniden_baglanma");
+            if (sens != null) head.append(',').append(PhoneSensors.HEADER);
             pw.println(head);
 
             setStatus("KAYIT: " + f.getName() + " (" + pids.size() + " PID"
@@ -677,6 +828,13 @@ public class MainActivity extends Activity {
                     row.append(',').append(raw == null ? "" : raw);
                 }
                 row.append(',').append(reconnects);
+                String gpsSpeed = "-";
+                if (sens != null) {
+                    String snap = sens.snapshot();
+                    row.append(',').append(snap);
+                    String[] parts = snap.split(",", -1);
+                    if (parts.length > 2 && !parts[2].isEmpty()) gpsSpeed = parts[2];
+                }
                 if (!logging) break;
                 pw.println(row);
                 pw.flush();
@@ -703,6 +861,7 @@ public class MainActivity extends Activity {
                                 + "Hava: %s / istenen %s mg%n"
                                 + "Ray: %s / istenen %s bar | Pedal: %s %%%n"
                                 + "Enjektor 1-4: %s %s %s %s%n"
+                                + "GPS hiz: %s km/h%n"
                                 + "%d satir, %.0f sn (%.2f satir/sn), yeniden baglanma: %d",
                         pick(last, "C0_ENGINE_SPEED", "01_0C"), pick(last, "C4_VEHICLE_SPEED", "01_0D"),
                         pick(last, "C0_COOLANT_TEMPERATURE", "01_05"),
@@ -714,14 +873,15 @@ public class MainActivity extends Activity {
                         pick(last, "C8_CYLINDER_INJECTOR_2_FLOW_CORRECTION", null),
                         pick(last, "C8_CYLINDER_INJECTOR_3_FLOW_CORRECTION", null),
                         pick(last, "C8_CYLINDER_INJECTOR_4_FLOW_CORRECTION", null),
-                        rows, secs, rows / Math.max(secs, 0.1), reconnects);
+                        gpsSpeed, rows, secs, rows / Math.max(secs, 0.1), reconnects);
                 runOnUiThread(() -> live.setText(txt));
             }
             setStatus("Kayit bitti: " + f.getName() + " (" + rows + " satir, " + reconnects + " yeniden baglanma)");
-            askDescription(f, "Surus kaydi");
+            askDescription(f, "Surus kaydi", tag);
         } catch (IOException ex) {
             setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
         } finally {
+            if (sens != null) sens.stop();
             logging = false;
             runOnUiThread(() -> {
                 bLog.setText("Kaydi baslat");
@@ -855,9 +1015,10 @@ public class MainActivity extends Activity {
      * Tarama/kayit bitince aciklama sorar. Aciklama dosya adina eklenir (ornek: surus_20261217_192554_otoyol.csv)
      * ve aciklamalar.txt dosyasina tarih, dosya adi, iletisim dosyasi ve aciklamanin tam hali yazilir.
      */
-    private void askDescription(File f, String kind) {
+    private void askDescription(File f, String kind, String preset) {
         runOnUiThread(() -> {
             EditText in = new EditText(this);
+            if (preset != null) in.setText(preset + " ");
             in.setHint("ornek: soguk calistirma, otoyol, tam gaz denemesi");
             in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             new AlertDialog.Builder(this)
@@ -1009,7 +1170,10 @@ public class MainActivity extends Activity {
             boolean accepted = r.replace(" ", "").contains("7070");
             turboRow(e, pw, t0, "baslatma", r, during);
             if (!accepted) {
-                setStatus("Turbo testi: beyin komutu kabul etmedi (" + r.replace("\n", " ") + "). Hicbir sey degismedi.");
+                String why = Obd.nrcText(r, 0x30);
+                setStatus("Turbo testi: beyin komutu kabul etmedi (" + r.replace("\n", " ") + ")"
+                        + (why == null ? "" : ": " + why) + ". Hicbir sey degismedi.");
+                pw.println("# reddedildi: " + r.replace("\n", " ") + (why == null ? "" : " = " + why));
             } else {
                 setStatus("Turbo testi suruyor (15 sn)... valften tik sesi gelebilir");
                 long end = System.currentTimeMillis() + 15000;
@@ -1039,7 +1203,7 @@ public class MainActivity extends Activity {
                 catch (IOException ignored) { }
             }
         }
-        askDescription(f, "Turbo testi");
+        askDescription(f, "Turbo testi", null);
     }
 
     private static double min(List<Double> l) { double m = Double.MAX_VALUE; for (double d : l) m = Math.min(m, d); return l.isEmpty() ? Double.NaN : m; }

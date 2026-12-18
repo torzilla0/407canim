@@ -144,12 +144,15 @@ public class MainActivity extends Activity {
         cbSensors = new CheckBox(this);
         cbSensors.setText("Kayda telefon sensorlerini ekle (GPS konum/hiz/rakim, ivme, basinc)");
         cbSensors.setChecked(true);
+        cbSensors.setOnCheckedChangeListener((b, c) -> { if (c) askPhonePerms(); });
         root.addView(cbSensors);
 
         cbAudio = new CheckBox(this);
         cbAudio.setText("Kayitla birlikte motor sesini de kaydet (mikrofon)");
-        cbAudio.setChecked(false);
+        cbAudio.setChecked(true);
+        cbAudio.setOnCheckedChangeListener((b, c) -> { if (c) askPhonePerms(); });
         root.addView(cbAudio);
+        root.addView(button("Telefon izinlerini kontrol et (konum, mikrofon)", v -> permStatus()));
 
         bLog = button("Kaydi baslat", v -> toggleLogging());
         root.addView(bLog);
@@ -192,7 +195,14 @@ public class MainActivity extends Activity {
         sv.addView(root);
         setContentView(sv);
 
-        hasBtPermission();
+        // Acilista tek seferde: Bluetooth + isaretli kutularin istedigi telefon izinleri
+        if (Build.VERSION.SDK_INT >= 23) {
+            List<String> need = new ArrayList<>();
+            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(BT_CONNECT) != PackageManager.PERMISSION_GRANTED) need.add(BT_CONNECT);
+            if (!hasLocationPermission()) { need.add(LOC_FINE); need.add(LOC_COARSE); }
+            if (!hasMicPermission()) need.add(MIC);
+            if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 3);
+        }
     }
 
     @Override
@@ -248,8 +258,71 @@ public class MainActivity extends Activity {
                 || checkSelfPermission(LOC_COARSE) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Isaretli kutularin gerektirdigi izinleri hemen sorar (kayit baslamadan). */
+    private void askPhonePerms() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        List<String> need = new ArrayList<>();
+        if (cbSensors.isChecked() && !hasLocationPermission()) { need.add(LOC_FINE); need.add(LOC_COARSE); }
+        if (cbAudio.isChecked() && !hasMicPermission()) need.add(MIC);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 3);
+    }
+
+    private void permStatus() {
+        String msg = "Konum (GPS): " + (hasLocationPermission() ? "VERILDI" : "YOK")
+                + "\nMikrofon (ses kaydi): " + (hasMicPermission() ? "VERILDI" : "YOK")
+                + "\n\nIzin yoksa once 'Izin iste'yi dene. Telefon artik sormuyorsa 'Ayarlari ac' > Izinler'den elle ver"
+                + " (konum icin 'Uygulama kullanilirken' ve 'Tam konum').";
+        new AlertDialog.Builder(this)
+                .setTitle("Telefon izinleri")
+                .setMessage(msg)
+                .setPositiveButton("Izin iste", (d, w) -> {
+                    cbSensors.setChecked(true);
+                    cbAudio.setChecked(true);
+                    askPhonePerms();
+                })
+                .setNeutralButton("Ayarlari ac", (d, w) -> openAppSettings())
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    private void openAppSettings() {
+        try {
+            Intent in = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            in.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(in);
+        } catch (Exception ex) {
+            toast("Ayarlar acilamadi: Ayarlar > Uygulamalar > OBDKayit > Izinler");
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 3) {
+            List<String> denied = new ArrayList<>();
+            boolean blocked = false;
+            for (int i = 0; i < perms.length && i < results.length; i++) {
+                if (results[i] == PackageManager.PERMISSION_GRANTED) continue;
+                if (perms[i].equals(LOC_COARSE) && hasLocationPermission()) continue;
+                if (perms[i].equals(BT_CONNECT)) continue;   // Bluetooth izni baglanirken ayrica sorulur
+                String n = perms[i].equals(MIC) ? "mikrofon" : "konum";
+                if (!denied.contains(n)) denied.add(n);
+                if (!shouldShowRequestPermissionRationale(perms[i])) blocked = true;
+            }
+            if (denied.isEmpty()) { toast("Izinler tamam"); return; }
+            if (blocked) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Izin verilmedi: " + denied)
+                        .setMessage("Telefon bu izni artik sormuyor. Ayarlardan elle vermen gerekiyor: Izinler > "
+                                + (denied.contains("konum") ? "Konum > 'Uygulama kullanilirken' ve 'Tam konum' " : "")
+                                + (denied.contains("mikrofon") ? "Mikrofon > 'Uygulama kullanilirken'" : ""))
+                        .setPositiveButton("Ayarlari ac", (d, w) -> openAppSettings())
+                        .setNegativeButton("Simdilik gec", null)
+                        .show();
+            } else {
+                toast("Izin verilmedi: " + denied + ". Kayit bu veriler olmadan calisir.");
+            }
+            return;
+        }
         if (code == 2 && pendingLogStart) {
             if (!hasLocationPermission()) toast("Konum izni yok: kayit GPS'siz basliyor (ivme ve basinc yine yazilir)");
             if (!logging) toggleLogging();

@@ -6,7 +6,7 @@ package com.obdkayit.app;
  */
 final class Guide {
 
-    enum Act { NONE, CONNECT, SCAN, LOG_START, LOG_STOP }
+    enum Act { NONE, CONNECT, SCAN, LOG_START, LOG_STOP, GEAR_LOG_START }
 
     static final class Step {
         final String text;
@@ -54,6 +54,21 @@ final class Guide {
                     s("SURUS: bu dugmeye basip yola cik. Surerken telefona dokunma; sesin ne zaman degisip kesildigini ses kaydindan ben cikaracagim. Isteyen icin ISARET KOY yine calisir."),
                     s("Vardiginda guvenli bir yerde dur ve kaydi durdur.", Act.LOG_STOP),
                     s("Aciklamaya yaz: kac kez elcik bastin, mars kac denemede tuttu, testlerde sesin degisip degismedigi (or. D'de artti, devirle incelesti).")),
+
+            new Scenario("S18 Sabah soguk mars: SANZIMAN kaydi + tiz ses", "S18 sanziman kaydi soguk mars tiz ses",
+                    s("Bu senaryoda sadece sanziman beyni okunur (yag sicakligi, devirler, konvertor kaymasi, kol). Motor verisi bu kayitta olmaz. 'Telefon sensorleri' ve 'motor sesini de kaydet' kutularini isaretle. Telefonu orta konsola, vites koluna yakin koy ve kayit boyunca yerini degistirme. Bu dugmeye her basisin kayitta otomatik isaretlenir."),
+                    s("Yakit pompasi icin her zamanki gibi elcikle hava bas."),
+                    s("Kontagi ac, motoru CALISTIRMA. Gosterge isiklari yansin."),
+                    CONNECT,
+                    s("Sanziman kaydini baslat. Baglanti ~10 sn surer; ekranda 'Yag: .. C' gorununce 10 saniye dokunma.", Act.GEAR_LOG_START),
+                    s("Simdi mars bas. Motor calisinca bu dugmeye bas."),
+                    s("Rolantide (kol P) 30 sn bekle, sesi dinle. Sonra bu dugmeye bas."),
+                    s("VITES KOLU TESTI: once bu dugmeye bas. Sonra frene basili tut ve kolu sirayla P > R > N > D'ye al, her konumda 5 sn bekle, sonra P'ye don."),
+                    s("D'DE BEKLEME: once bu dugmeye bas. Frene basili tutarak kol D'de 15 sn bekle (konvertor kaymasi en yuksek burada). Sonra P'ye al."),
+                    s("DEVIR TESTI: once bu dugmeye bas, sonra kol P'deyken devri yavasca 2000'e cikar, 5 sn tut, birak."),
+                    s("SURUS: bu dugmeye basip yola cik. Sesi duydugun ve kesildigini fark ettigin anlarda ISARET KOY'a bas (guvenliyse)."),
+                    s("Vardiginda guvenli bir yerde dur ve kaydi durdur.", Act.LOG_STOP),
+                    s("Aciklamaya yaz: kac kez elcik bastin, ses var miydi, ne zaman kesildi, hangi testte degisti.")),
 
             new Scenario("S3 Sicak rolanti taramasi", "S3 sicak rolanti",
                     s("Motor sicak olmali (su 80 C ustu, ornegin bir surusten hemen sonra). Arac park halinde, motor rolantide."),

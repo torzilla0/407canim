@@ -54,7 +54,9 @@ public class MainActivity extends Activity {
             0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x10, 0x11));
 
     private TextView status, live, logView;
-    private Button bDevice, bLog;
+    private Button bDevice, bLog, bGearLog;
+    /** Sanziman kaydi modu: sadece 0xA4 ile bagli kalinir (motor okunmaz). */
+    private volatile boolean gearMode = false, pendingGear = false;
     private CheckBox cbPsa, cbSensors, cbAudio;
     private Button bMark;
     private volatile int markCount = 0, pendingMark = 0;
@@ -156,6 +158,8 @@ public class MainActivity extends Activity {
 
         bLog = button("Kaydi baslat", v -> toggleLogging());
         root.addView(bLog);
+        bGearLog = button(GEAR_BTN, v -> toggleLogging(true));
+        root.addView(bGearLog);
         bMark = button("ISARET KOY (kayit sirasinda)", v -> addMark());
         bMark.setTextSize(20);
         root.addView(bMark);
@@ -325,7 +329,7 @@ public class MainActivity extends Activity {
         }
         if (code == 2 && pendingLogStart) {
             if (!hasLocationPermission()) toast("Konum izni yok: kayit GPS'siz basliyor (ivme ve basinc yine yazilir)");
-            if (!logging) toggleLogging();
+            if (!logging) toggleLogging(pendingGear);
             pendingLogStart = false;
             showGuide();
         }
@@ -369,6 +373,7 @@ public class MainActivity extends Activity {
                 case CONNECT: label = elm != null ? "Bagliyim, devam" : "Baglan"; break;
                 case SCAN: label = "Tam taramayi baslat"; break;
                 case LOG_START: label = logging ? "Kayit suruyor, devam" : "Kaydi baslat"; break;
+                case GEAR_LOG_START: label = logging ? "Kayit suruyor, devam" : "Sanziman kaydini baslat"; break;
                 case LOG_STOP: label = "Kaydi durdur"; break;
                 default: label = lastStep ? "Bitir" : "Yaptim, devam";
             }
@@ -410,8 +415,9 @@ public class MainActivity extends Activity {
                 nextGuideStep();
                 break;
             case LOG_START:
+            case GEAR_LOG_START:
                 if (elm == null) { toast("Baglanti henuz kurulmadi; durum satirinda BAGLANDI yazmasini bekle"); return; }
-                if (!logging) toggleLogging();
+                if (!logging) toggleLogging(st.act == Guide.Act.GEAR_LOG_START);
                 if (logging) nextGuideStep();   // konum izni soruluyorsa izin cevabindan sonra tekrar basilir
                 break;
             case LOG_STOP:
@@ -737,13 +743,19 @@ public class MainActivity extends Activity {
 
     private volatile boolean stayOnPsa = false;
 
-    private void toggleLogging() {
+    static final String GEAR_BTN = "Sanziman kaydi baslat (sadece 0xA4, sadece okuma)";
+
+    private void toggleLogging() { toggleLogging(false); }
+
+    private void toggleLogging(boolean gear) {
         if (logging) {
             logging = false;
             bLog.setText("Kaydi baslat");
+            bGearLog.setText(GEAR_BTN);
             return;
         }
         if (elm == null) { toast("Once baglan"); return; }
+        if (gear && isCan) { toast("Sanziman kaydi sadece K-line baglantisinda calisir"); return; }
         final boolean withSensors = cbSensors.isChecked();
         final boolean withAudio = cbAudio.isChecked();
         List<String> need = new ArrayList<>();
@@ -752,13 +764,23 @@ public class MainActivity extends Activity {
         if (!need.isEmpty() && !pendingLogStart) {
             // Izin sorulur; cevap gelince kayit kendiliginden baslar (izin verilmezse ilgili kolon/dosya bos kalir)
             pendingLogStart = true;
+            pendingGear = gear;
             requestPermissions(need.toArray(new String[0]), 2);
             return;
         }
         pendingLogStart = false;
         logging = true;
+        gearMode = gear;
         bLog.setText("Kaydi durdur");
+        bGearLog.setText("Kaydi durdur");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (gear) {
+            final String gtag = guideTag;
+            markCount = 0;
+            pendingMark = 0;
+            worker.execute(() -> runGearLogging(withSensors, withAudio && hasMicPermission(), gtag));
+            return;
+        }
         final boolean withPsa = cbPsa.isChecked();
         if (withPsa) ensurePsaDefaults();   // tarama yapilmadiysa: K-line'da motor beyni 0x10, CAN'de 6A8/688
         final String tag = guideTag;
@@ -1160,6 +1182,233 @@ public class MainActivity extends Activity {
             logging = false;
             runOnUiThread(() -> {
                 bLog.setText("Kaydi baslat");
+                bGearLog.setText(GEAR_BTN);
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------- sanziman kaydi (sadece 0xA4)
+
+    /** Sanziman beynine ayri K-line baslatmasi ve oturum. Motor oturumu kapanir. Sadece okuma istekleri gider. */
+    private boolean openGearbox(Elm e) throws IOException {
+        kLineInit(e, ZF_HEADER, null);
+        String r = e.cmd("10C0", 6000);
+        if (Obd.rawMatch(r, "50") == null) e.cmd("81", 4000);
+        return Obd.payload(e.cmd("21C0", 3000), "61C0") != null;
+    }
+
+    private static Double num(String v) {
+        if (v == null || v.isEmpty()) return null;
+        try { return Double.parseDouble(v); } catch (NumberFormatException ex) { return null; }
+    }
+
+    private android.media.MediaRecorder startAudio(File csv) {
+        String fn = csv.getName();
+        File af = new File(dir, fn.substring(0, fn.length() - 4) + "_ses.m4a");
+        android.media.MediaRecorder rec = null;
+        try {
+            rec = new android.media.MediaRecorder();
+            rec.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            rec.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            rec.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            rec.setAudioSamplingRate(44100);
+            rec.setAudioEncodingBitRate(128000);
+            rec.setOutputFile(af.getAbsolutePath());
+            rec.prepare();
+            rec.start();
+            log("Ses kaydi basladi: " + af.getName());
+            return rec;
+        } catch (Exception ex) {
+            log("Ses kaydi baslatilamadi: " + ex.getMessage());
+            try { if (rec != null) rec.release(); } catch (Exception ignored) { }
+            return null;
+        }
+    }
+
+    /**
+     * Sanziman kaydi: sadece ZF beyniyle (0xA4) konusulur, motor okunmaz. Her satirda C0 (devirler, tork, pedal,
+     * yag sicakligi) ve C2 (kol, program, dugmeler, valfler); 3 satirda bir C1 (regulator akimlari); belgelenmemis
+     * CA ve 8A bloklari ham hex olarak seyrek okunur. Hesaplanan kolonlar: konvertor kaymasi ve giris/cikis orani.
+     */
+    private void runGearLogging(boolean withSensors, boolean withAudio, String tag) {
+        Elm e = elm;
+        File f = new File(dir, "sanziman_" + stamp() + ".csv");
+        PhoneSensors sens = null;
+        android.media.MediaRecorder rec = null;
+        long audioT0 = 0;
+        consoleDirty = true;   // kayit bitince adaptor sanziman basliginda kalir; sonraki islem temiz baslasin
+        try (PrintWriter pw = new PrintWriter(new FileWriter(f))) {
+            if (withSensors) {
+                sens = new PhoneSensors(this);
+                sens.start(hasLocationPermission());
+                log("Telefon sensorleri: GPS " + (sens.gpsOn ? "acik" : "kapali (izin yok)") + ", ivme " + sens.accelType);
+            }
+            setStatus("Sanziman beynine baglaniliyor (0xA4, ~10 sn)...");
+            boolean ok = openGearbox(e);
+            if (!ok && logging) {
+                log("Sanziman ilk denemede cevap vermedi, tekrar deneniyor...");
+                ok = openGearbox(e);
+            }
+            if (!ok) {
+                log("Sanziman beyni (0xA4) cevap vermedi; kayit yapilmadi. Kontak acik mi?");
+                setStatus("Sanziman cevap vermedi, kayit yapilmadi");
+                pw.println("sanziman cevap vermedi");
+                return;
+            }
+            String sfx = "";
+            long ta = System.currentTimeMillis();
+            e.cmd("21C0", 2000);
+            long tb = System.currentTimeMillis();
+            String r1 = e.cmd("21C01", 2000);
+            long tc = System.currentTimeMillis();
+            if (Obd.payload(r1, "61C0") != null) {
+                sfx = "1";
+                log(String.format(Locale.US, "Sanziman hizli okuma acik: %d ms yerine %d ms", tb - ta, tc - tb));
+            }
+
+            List<String> c0 = Sid803.columns(0xC0, ZfData.PARAMS, "SANZ_");
+            List<String> c2 = Sid803.columns(0xC2, ZfData.PARAMS, "SANZ_");
+            List<String> c1 = Sid803.columns(0xC1, ZfData.PARAMS, "SANZ_");
+            StringBuilder head = new StringBuilder("zaman,saniye");
+            for (String c : c0) head.append(',').append(c);
+            head.append(",SANZ_KONVERTOR_KAYMASI_rpm,SANZ_GIRIS_CIKIS_ORANI,SANZ_KOL");
+            for (String c : c2) head.append(',').append(c);
+            for (String c : c1) head.append(',').append(c);
+            head.append(",SANZ_C0_ham_hex,SANZ_C2_ham_hex,SANZ_CA_ham_hex,SANZ_8A_ham_hex,yeniden_baglanma");
+            if (sens != null) head.append(',').append(PhoneSensors.HEADER);
+            head.append(",isaret,rehber_adimi");
+            if (withAudio) head.append(",ses_kaydi_sn");
+            pw.println(head);
+            if (withAudio) {
+                rec = startAudio(f);
+                if (rec != null) audioT0 = System.currentTimeMillis();
+            }
+
+            setStatus("SANZIMAN KAYDI: " + f.getName());
+            long t0 = System.currentTimeMillis();
+            int rows = 0, miss = 0, reconnects = 0;
+            SimpleDateFormat tf = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
+            java.util.Map<String, String> last = new java.util.HashMap<>();
+            while (logging) {
+                StringBuilder row = new StringBuilder();
+                row.append(tf.format(new Date())).append(',')
+                        .append(String.format(Locale.US, "%.2f", (System.currentTimeMillis() - t0) / 1000.0));
+                // C0
+                String rC0 = e.cmd("21C0" + sfx, 2000);
+                int[] d0 = Obd.payload(rC0, "61C0");
+                java.util.Map<String, String> v0 = new java.util.HashMap<>();
+                for (String[] v : Sid803.decode(0xC0, d0, ZfData.PARAMS)) {
+                    row.append(',').append(v[1]);
+                    v0.put(v[0], v[1]);
+                    if (d0 != null) last.put("C0_" + v[0], v[1]);
+                }
+                Double eng = num(v0.get("ENGINE_SPEED")), in = num(v0.get("AUTO_INPUT_SPEED")), out = num(v0.get("AUTO_OUTPUT_SPEED"));
+                String slip = (eng != null && in != null) ? String.format(Locale.US, "%.1f", eng - in) : "";
+                String ratio = (in != null && out != null && out > 50) ? String.format(Locale.US, "%.3f", in / out) : "";
+                row.append(',').append(slip).append(',').append(ratio);
+                if (!slip.isEmpty()) last.put("KAYMA", slip);
+                last.put("ORAN", ratio.isEmpty() ? "-" : ratio);
+                // C2
+                if (!logging) break;
+                String rC2 = e.cmd("21C2" + sfx, 2000);
+                int[] d2 = Obd.payload(rC2, "61C2");
+                List<String[]> v2 = Sid803.decode(0xC2, d2, ZfData.PARAMS);
+                String kol = "";
+                for (String[] v : v2) if (v[0].equals("SELECTOR_POSITION") && d2 != null) kol = zfSel(v[1]);
+                row.append(',').append(kol);
+                for (String[] v : v2) {
+                    row.append(',').append(v[1]);
+                    if (d2 != null) last.put("C2_" + v[0], v[1]);
+                }
+                // C1: 3 satirda bir
+                int[] d1 = null;
+                if (rows % 3 == 0 && logging) d1 = Obd.payload(e.cmd("21C1" + sfx, 2000), "61C1");
+                for (String[] v : Sid803.decode(0xC1, d1, ZfData.PARAMS)) {
+                    row.append(',').append(v[1]);
+                    if (d1 != null) last.put("C1_" + v[0], v[1]);
+                }
+                // ham hex: C0 ve C2 her satir (belgelenmemis baytlar icin), CA 10 satirda bir, 8A 30 satirda bir
+                String hC0 = Obd.rawMatch(rC0, "61C0"), hC2 = Obd.rawMatch(rC2, "61C2");
+                String hCA = (rows % 10 == 0 && logging) ? Obd.rawMatch(e.cmd("21CA" + sfx, 2000), "61CA") : null;
+                String h8A = (rows % 30 == 0 && logging) ? Obd.rawMatch(e.cmd("218A" + sfx, 2000), "618A") : null;
+                row.append(',').append(hC0 == null ? "" : hC0).append(',').append(hC2 == null ? "" : hC2)
+                        .append(',').append(hCA == null ? "" : hCA).append(',').append(h8A == null ? "" : h8A);
+                row.append(',').append(reconnects);
+                String gpsSpeed = "-";
+                if (sens != null) {
+                    String snap = sens.snapshot();
+                    row.append(',').append(snap);
+                    String[] parts = snap.split(",", -1);
+                    if (parts.length > 2 && !parts[2].isEmpty()) gpsSpeed = parts[2];
+                }
+                int mk = pendingMark;
+                pendingMark = 0;
+                row.append(',').append(mk > 0 ? String.valueOf(mk) : "");
+                String gs = pendingGuideStep;
+                pendingGuideStep = null;
+                row.append(',').append(gs != null ? gs : "");
+                if (withAudio) row.append(',').append(rec != null
+                        ? String.format(Locale.US, "%.2f", (System.currentTimeMillis() - audioT0) / 1000.0) : "");
+                if (!logging) break;
+                pw.println(row);
+                pw.flush();
+                rows++;
+
+                miss = d0 == null ? miss + 1 : 0;
+                if (miss >= 4 && logging) {
+                    reconnects++;
+                    log("Sanziman cevap vermiyor, yeniden baglaniliyor (" + reconnects + ")...");
+                    setStatus("SANZIMAN KAYDI: baglanti yenileniyor (" + reconnects + ")...");
+                    try {
+                        if (!openGearbox(e)) log("Yeniden baglanti kurulamadi, denemeye devam");
+                    } catch (IOException ex) {
+                        log("Yeniden baglanma hatasi: " + ex.getMessage());
+                    }
+                    miss = 0;
+                }
+
+                double secs = (System.currentTimeMillis() - t0) / 1000.0;
+                String prog = last.get("C2_PROGRAMME_POSITION");
+                String progL = prog == null ? "-" : Sid803.zfEnum(0xC2, "PROGRAMME_POSITION", prog);
+                final String txt = String.format(Locale.US,
+                        "SANZIMAN KAYDI (motor okunmuyor)%n"
+                                + "Yag: %s C | Kol: %s | Program: %s%n"
+                                + "Motor / giris / cikis: %s / %s / %s rpm%n"
+                                + "Konvertor kaymasi: %s rpm | Oran: %s%n"
+                                + "Tork: %s Nm | Pedal: %s %% | Kickdown: %s%n"
+                                + "Regulator 3-6: %s %s %s %s mA%n"
+                                + "MV1 / MV2: %s / %s%n"
+                                + "GPS hiz: %s km/h%n"
+                                + "%d satir, %.0f sn (%.2f satir/sn), yeniden baglanma: %d",
+                        pick(last, "C0_OIL_TEMPERATURE", null), zfSel(last.get("C2_SELECTOR_POSITION")),
+                        progL == null ? prog : progL,
+                        pick(last, "C0_ENGINE_SPEED", null), pick(last, "C0_AUTO_INPUT_SPEED", null),
+                        pick(last, "C0_AUTO_OUTPUT_SPEED", null),
+                        pick(last, "KAYMA", null), pick(last, "ORAN", null),
+                        pick(last, "C0_ENGINE_TORQUE", null), pick(last, "C0_PRESSING_DOWN_PEDAL", null),
+                        pick(last, "C2_KICKDOWN", null),
+                        pick(last, "C1_REGULATOR_NO_3", null), pick(last, "C1_REGULATOR_NO_4", null),
+                        pick(last, "C1_REGULATOR_NO_5", null), pick(last, "C1_REGULATOR_NO_6", null),
+                        pick(last, "C2_MV1_SOLENOID_VALVE", null), pick(last, "C2_MV2_SOLENOID_VALVE", null),
+                        gpsSpeed, rows, secs, rows / Math.max(secs, 0.1), reconnects);
+                runOnUiThread(() -> live.setText(txt));
+            }
+            setStatus("Sanziman kaydi bitti: " + f.getName() + " (" + rows + " satir, " + reconnects + " yeniden baglanma)");
+            askDescription(f, "Sanziman kaydi", tag);
+        } catch (IOException ex) {
+            setStatus("Kayit hatasi: " + ex.getMessage() + " (yarim dosya: " + f.getName() + ")");
+        } finally {
+            if (rec != null) {
+                try { rec.stop(); } catch (Exception ignored) { }
+                try { rec.release(); } catch (Exception ignored) { }
+            }
+            if (sens != null) sens.stop();
+            logging = false;
+            gearMode = false;
+            runOnUiThread(() -> {
+                bLog.setText("Kaydi baslat");
+                bGearLog.setText(GEAR_BTN);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }

@@ -61,3 +61,9 @@ Durum: henüz yapılmadı.
 
 
 - 2026-12-18: S17 yapıldı (su 1 °C, 3 elcik). Motor verisi ve ses tamam; şanzıman kolonları gelmedi (0xA4 ayrı başlatma istiyor). Tiz ses mikrofonda belirgin çıkmadı; tekrarında telefonu motor tarafına yakın koy ve sesi duyduğun anlarda İŞARET KOY.
+
+## S18 Sabah soğuk marş: şanzıman kaydı + tiz ses (build-35)
+
+S17'nin şanzıman versiyonu. Uygulamada **Rehberli senaryo sec > S18**. Sadece şanzıman beyni okunur (yağ sıcaklığı, motor/giriş/çıkış devri, konvertör kayması, vites oranı, kol, regülatör akımları); motor verisi bu kayıtta yok.
+Adımlar: elcik → kontak aç → bağlan → şanzıman kaydını başlat → marş → rölanti 30 sn → P-R-N-D → D'de frenle 15 sn bekle → P'de 2000 rpm → sürüş (ses duyulunca/kesilince İŞARET KOY) → durdur → açıklama.
+Amaç: tiz sesin şanzıman yağ sıcaklığı, konvertör kayması ve vites ile ilişkisini görmek.

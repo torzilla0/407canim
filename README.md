@@ -71,3 +71,14 @@ Kayıt sırasında "İŞARET KOY" düğmesi CSV'deki `isaret` kolonuna sıra num
 ## Otomatik şanzıman (ZF, K-line 0xA4) (build-33)
 - Tam taramanın sonunda şanzıman bölümü: oturum, arıza kodları (adlarıyla), 80/82/A0/C0/C1/C2/FE blokları ve 21 00..FF taraması. Tanımlar PSA-RE `BVA_ZF`'den `araclar/zf_uret.py` ile üretilen `ZfData.java`'da.
 - Sürüş kaydı: motor oturumu açıkken şanzıman da okunmaya çalışılır (önce doğrudan, olmazsa 81 + 10 C0). Başarırsa `SANZ_C0_…` (motor/giriş/çıkış devri, tork, pedal, yağ sıcaklığı), `SANZ_C2_…` (vites kolu, program, kickdown, kilitler, valfler) ve 5 satırda bir `SANZ_C1_…` (basınç regülatörü akımları) kolonları eklenir. 6 satır üst üste cevap yoksa şanzıman okuması o kayıtta durur, motor kaydı sürer. Şanzımana komut gönderilmez.
+
+## Şanzıman kaydı modu (build-35)
+
+- Yeni düğme: **Sanziman kaydi baslat (sadece 0xA4, sadece okuma)**. Motor okunmaz; uygulama sadece ZF şanzıman beyniyle (K-line 0xA4) kendi hızlı başlatmasıyla bağlanır. Sebep: motor oturumu açıkken şanzıman cevap vermiyor (18.12 S17 kaydı).
+- Dosya: `sanziman_*.csv` (+ `_ses.m4a`). Her satırda C0 (motor / giriş / çıkış devri, tork, pedal, yağ sıcaklığı) ve C2 (kol, program, kickdown, +/−, kilitler, MV1/MV2); 3 satırda bir C1 (regülatör 3-6 akımları).
+- Hesaplanan kolonlar: `SANZ_KONVERTOR_KAYMASI_rpm` (motor − giriş), `SANZ_GIRIS_CIKIS_ORANI` (giriş ÷ çıkış → hangi vites), `SANZ_KOL` (P/R/N/D).
+- Belgelenmemiş baytlar için ham hex: C0 ve C2 her satır, CA 10 satırda bir, 8A 30 satırda bir.
+- Telefon sensörleri, ses kaydı, İŞARET KOY ve rehber adımı işaretleri aynen çalışır. 4 satır cevap gelmezse şanzıman bağlantısı yeniden kurulur.
+- Şanzımana sadece okuma istekleri (10C0, 21xx) gider; aktüatör testi yoktur.
+- Yeni rehber: **S18 Sabah soğuk marş: SANZIMAN kaydı + tiz ses** (S17'ye ek olarak D'de 15 sn bekleme adımı var).
+- Kayıttan sonra yapılan ilk tarama/kayıt adaptörü otomatik olarak sıfırlar ve motora döner.

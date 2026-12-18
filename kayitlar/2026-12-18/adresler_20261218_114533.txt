@@ -1,0 +1,76 @@
+K-line adres taramasi  Fri Dec 18 11:45:33 GMT+03:00 2026
+Gonderilen servisler: ATFI, 10C0, 1081, 2180, 1A80, 17FF00 (hepsi okuma/oturum)
+
+-- Adres 0x10 --
+ATFI -> BUS INIT: OK
+10C0 -> 82F11050C093
+1081 -> 83F1107F102235
+2180 -> 98F1106180965504148000049655041480FFFFFFFF0201FFFFFFFF7F
+1A80 -> 83F1107F1A112E
+17FF00 -> A0F110570A164428161428135128159828010213011313256228029928D11828169328C8
+Sonuc: CEVAP VERDI
+
+-- Adres 0x11 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x12 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x13 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x17 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x18 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x19 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x28 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x29 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x2A --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x40 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x58 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0x60 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+-- Adres 0xA4 --
+ATFI -> BUS INIT: OK
+10C0 -> 81F1A45066
+1081 -> 83F1A47F1012B9
+2180 -> 98F1A46180964392668000079648339980FFFFFFFF0701FFFFFFFF90
+   ascii: aCfH3
+1A80 -> 83F1A47F1A12C3
+17FF00 -> 8BF1A457031828121706121768128C
+Sonuc: CEVAP VERDI
+
+-- Adres 0xD0 --
+ATFI -> BUS INIT: ERROR
+Sonuc: baslatma yok
+
+== Ozet ==
+Cevap veren adresler: [0x10, 0xA4]

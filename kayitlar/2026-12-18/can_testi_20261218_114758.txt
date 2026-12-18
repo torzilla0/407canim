@@ -1,0 +1,49 @@
+CAN testi  Fri Dec 18 11:47:58 GMT+03:00 2026
+Gonderilen istekler: 10C0, 81, 2180, 17FF00, 21C0 (sadece okuma/oturum)
+
+== Dinleme 500 kbit/s ==
+Mesaj: 0, farkli kimlik: 0 []
+  TIMEOUT
+
+== Dinleme 250 kbit/s ==
+Mesaj: 0, farkli kimlik: 0 []
+  TIMEOUT
+
+-- Motor (CMM)  istek 6A8 / cevap 688 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- BSI  istek 752 / cevap 652 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- ABS/ESP  istek 6AD / cevap 68D --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Otomatik sanziman (BVA)  istek 6A9 / cevap 689 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Hava yastigi  istek 744 / cevap 644 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Klima  istek 76D / cevap 66D --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Ekran (EMF)  istek 765 / cevap 665 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Park sensoru (AAS)  istek 75D / cevap 65D --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+-- Direksiyon pompasi (DAE)  istek 6B5 / cevap 695 --
+10C0 -> CAN ERROR
+Sonuc: cevap yok
+
+== Ozet ==
+Cevap veren beyinler: yok

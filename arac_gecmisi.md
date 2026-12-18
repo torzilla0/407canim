@@ -103,3 +103,22 @@ Kodlar hiç silinmedi. Durum baytlarının (13 / 28) PSA'daki anlamı doğrulanm
   - Ray basıncı istenen ile ölçülen birbirini takip ediyor (en fazla ~949 bar).
   - Yorum (kesin değil): P0299 ve P2562 kodlarıyla uyumlu. Turbo aktüatörüne vakum gelip gelmediği ve aktüatör çubuğunun hareket edip etmediği kontrol edilmeli.
 - Ham dosyalar: `kayitlar/2026-12-17/`
+
+
+## 18.12.2026 11:45 — K-line adres taraması ve CAN testi
+
+Kontak açık, motor kapalı, akü 12,0 V. 15 adres denendi; **iki beyin** cevap verdi:
+
+| Adres | Ne | 21 80 kimliği | Arıza kodları (17 FF 00) |
+|---|---|---|---|
+| 0x10 | Motor beyni, Siemens SID803 | parça 9655041480, tedarikçi 0x04 = Siemens | 8 kod, öncekilerle aynı |
+| 0xA4 | **Otomatik şanzıman beyni, ZF** | parça 9643926680, tedarikçi 0x07 = Z.F., ek referans 9648339980 | **P1828** marşa engel (Start Lock) çıkışı, **P1706** tek dokunuş (sıralı vites) sensörü, **P1768** vites kilidi (Shift Lock) çıkışı; durum 0x12 |
+
+- 0xA4 PSA oturumunu (10 C0 → 50) kabul ediyor; 10 81 ve 1A 80 desteklenmiyor (7F 12).
+- Tedarikçi kodu ve üç kodun üçü de PSA-RE'deki BVA_ZF tanımlarıyla örtüşüyor. Yani araç **ZF otomatik şanzımanlı**. PSA-RE bu beyni sadece CAN'de (6A9/689) tanımlıyor; bu araçta K-line 0xA4'ten de erişiliyor.
+- BVA_ZF'nin PSA-RE'de okunabilir blokları: 80, 82, A0, C0 (motor devri, şanzıman giriş ve çıkış devri, motor torku, pedal, **şanzıman yağ sıcaklığı**), C1, C2, FE.
+- Diğer adresler (0x11-0x13, 0x17-0x19, 0x28-0x2A, 0x40, 0x58, 0x60, 0xD0): başlatma yok.
+
+CAN testi (6/14 pinleri, kablosuz): 500 ve 250 kbit/s'de 6'şar sn dinlemede **hiç mesaj yok**, 9 beyne istek CAN ERROR. Soketin 6/14 pinlerinde CAN yok ya da bağlı değil.
+
+Tiz ses açısından önemli: ses vites geçişlerinde ve gaza basışta değişiyor, ilk ~10 dk sürüyor; araç otomatik olduğu için şanzıman yağ sıcaklığı ve şanzıman giriş/çıkış devirleri sesle karşılaştırılacak ilk veri.

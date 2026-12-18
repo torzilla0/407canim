@@ -64,3 +64,10 @@ C7, 8A ve D1 için internette yayımlanmış bir tanım bulunamadı; PSA-RE dı�
 **C7 bayt 12 (rölanti regülasyonu):** Renault teşhis belgelerinde "Régulation ralenti ACTIVE" durumu ve marştan belli bir süre sonra devreye giren rölanti düzeltmesi tarif ediliyor; PSA HDi belgelerinde de rölanti regülasyonu ayrı bir fonksiyon. Bayrağın marştan ~13 sn sonra 1 olması bu yapıya uyuyor. Ad hâlâ tahmin.
 
 **C7 bayt 15 (marş sonrası faz):** Son ısıtma tahmini zayıfladı. Citroën'in SID803 eğitim belgesi dört kızdırma durumu sayıyor (marştan önce, marş sırasında, marştan sonra, düşük yükte veya dış istekle), ama başka üreticilerin belgelerinde son ısıtma genelde su 40-60 °C'nin altında çalışıyor; bizim marşta su 61 °C idi. Diğer aday: süreye bağlı bir "marş sonrası faz". Ayırt etme yolu: S17 soğuk marşında bayrak çok daha uzun (dakikalarca) 1 kalırsa son ısıtma, yine ~60 sn sürerse süreye bağlı faz.
+
+
+### 18.12 S17 soğuk marş sonrası güncelleme
+
+- C7 b15: soğuk marşta (1 °C) 181.6 sn, sıcak marşta (61 °C) 62 sn → süre sıcaklığa bağlı, ~180 sn tavan. Ard ısıtma (post-heating) en güçlü aday.
+- C7 b6: vites D/R'ye alınınca 8 → 14 → rölanti tork düzeltmesi yorumu güçlendi.
+- ZF FE: `61FEF5FCFFFF07861B0704050306121B0704FE00000001566154` → tarih 27.07.04 (iki kez), NB 1, yazılım 566154; yeniden programlama yok.

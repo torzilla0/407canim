@@ -1,4 +1,2 @@
-2026-12-18 00:03:07 | rapor_20261218_000020_deneme.txt | iletisim_20261218_000011.txt | deneme
-2026-12-18 00:26:50 | surus_20261218_002013_dominos_yurt_sicak.csv | iletisim_20261218_002005.txt | dominos-yurt sıcak
-2026-12-18 11:47:32 | adresler_20261218_114533.txt | iletisim_20261218_114521.txt | (aciklama yok)
-2026-12-18 11:48:21 | can_testi_20261218_114758.txt | iletisim_20261218_114521.txt | (aciklama yok)
+2026-12-18 12:00:31 | rapor_20261218_115732_sogukkontak_sanzimanla_beraber.txt | iletisim_20261218_115727.txt | sogukkontak sanzimanla beraber
+2026-12-18 12:25:33 | surus_20261218_120320_s17_soguk_mars_tiz_ses_3_kezelcik.csv | iletisim_20261218_115727.txt | S17 soguk mars tiz ses 3 kezelcik

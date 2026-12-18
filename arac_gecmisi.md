@@ -122,3 +122,25 @@ Kontak açık, motor kapalı, akü 12,0 V. 15 adres denendi; **iki beyin** cevap
 CAN testi (6/14 pinleri, kablosuz): 500 ve 250 kbit/s'de 6'şar sn dinlemede **hiç mesaj yok**, 9 beyne istek CAN ERROR. Soketin 6/14 pinlerinde CAN yok ya da bağlı değil.
 
 Tiz ses açısından önemli: ses vites geçişlerinde ve gaza basışta değişiyor, ilk ~10 dk sürüyor; araç otomatik olduğu için şanzıman yağ sıcaklığı ve şanzıman giriş/çıkış devirleri sesle karşılaştırılacak ilk veri.
+
+
+## 2026-12-18 11:57 Soğuk kontak tam tarama (şanzımanla birlikte)
+
+- Su 1 °C, yakıt 1 °C, akü 12.09 V. Motor kodları: önceki 8 kod + U1118 (konfor CAN), P1693 (uzaktan uyandırma), durum 28.
+- ZF şanzıman (0xA4): kodlama A0 → motor DW10BTED4, araç 407, shift lock var, keylock yok, ESP var. Kol P, program Eco. FE: üretim/programlama 27.07.2004, NB 1, yazılım 566154 → hiç yeniden yazılmamış.
+- Şanzıman 21xx taraması: 11 blok (80, 8A, A0, C0, C1, C2, CA, F0, F1, FE, FF). 8A ve CA PSA-RE'de yok.
+
+## 2026-12-18 12:03 S17 soğuk marş + tiz ses (3 elcik), 21.8 dk, ses kaydıyla
+
+- Marş: su 1 °C. Marşa basılması 15.2. sn, motor 17.5. sn'de 1056 rpm → yaklaşık 2 sn'de çalıştı. Akü marşta 10.06 V'a indi, sonra 14.4 V şarj.
+- Ray basıncı ilk ateşlemede 760 bar (istenen 470) kısa sıçrama, sonra istenen değeri takip ediyor (medyan fark 8 bar).
+- Rölanti: soğukta 896 rpm → 864 → 832 → sıcakta 768 rpm. Normal ısınma davranışı.
+- Isınma: 10. dk su 63 °C / yakıt 32 °C; 17. dk 80 °C. Termostat baypas oranı %96 → %3.9.
+- C7 b15: marşla birlikte 1 oldu, 181.6 sn sonra (su 17 °C) 0'a döndü. Sıcak marşta (61 °C) 62 sn idi → süre sıcaklığa bağlı, ~3 dk üst sınır. Ard ısıtma (post-heating) yorumu güçlendi.
+- Vites kolu testi: motor beyni vites=1'i 113-125. sn arasında gördü; aynı anda C7 b6 8 → 14 (tork konvertörü yükü) → b6 rölanti tork düzeltmesi yorumu güçlendi.
+- Turbo (üçüncü kez aynı): tam gazda istenen ~2150 mbar, ölçülen 875-980 mbar (atmosfer 895-916). Turbo basınç solenoidi tam gazda %98.8 → beyin tam basınç istiyor, basınç oluşmuyor. P0299 ile uyumlu. Sıradaki adım: kaput açıkken turbo vakum valfi testi (aktüatör çubuğu oynuyor mu).
+- Enjektör düzeltmeleri: 1. silindir ortalama %98.5 (en az 95.2), diğerleri %99.9-100.2.
+- En yüksek hız 107 km/h, devir 3104, pedal %93. Telefon: GPS ve ivme var, barometre yok (rakım 824-1038 m).
+- Şanzıman verisi bu kayıtta yok: motor oturumu açıkken 0xA4 kendi hızlı başlatması (ATFI) olmadan cevap vermedi (21C0, 81, 10C0 → NO DATA).
+- Ses analizi (telefon mikrofonu): ilk 10 dk'da belirgin, sonra kaybolan sürekli bir tiz ton bulunamadı. 1-16 kHz bant seviyeleri aynı devir/hızda erken ve geç dönemde benzer. Zayıf bir aday: ~810 Hz sabit frekanslı ton (devirle değişmiyor), yalnızca ilk ~5 dk'da (su < 31 °C) görülüyor; elektrik motoru (kalorifer fanı vb.) da olabilir. 47. sn'de 3468 Hz kısa bip (uyarı sesi).
+- Grafik: belgeler/s17_ozet.png

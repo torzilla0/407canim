@@ -58,3 +58,6 @@ Adımlar: elcikle hava basma, kontak açık 10 sn kayıt, marş (her denemede İ
 Açıklama: kaç kez elcik basıldı, marş kaç denemede tuttu, işaretlerin sırası.
 Amaç: yakıt beslemesi (marşta ray basıncı), son ısıtma süresi (C7 bayt 15), tiz sesin kaynağı (motor / debriyaj / şanzıman / direksiyon pompası) ve sesin kaybolduğu sıcaklık.
 Durum: henüz yapılmadı.
+
+
+- 2026-12-18: S17 yapıldı (su 1 °C, 3 elcik). Motor verisi ve ses tamam; şanzıman kolonları gelmedi (0xA4 ayrı başlatma istiyor). Tiz ses mikrofonda belirgin çıkmadı; tekrarında telefonu motor tarafına yakın koy ve sesi duyduğun anlarda İŞARET KOY.

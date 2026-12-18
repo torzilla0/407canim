@@ -628,6 +628,7 @@ public class MainActivity extends Activity {
                 pw.flush();
 
                 psaScan(e, pw);
+                if (!isCan) gearboxScan(e, pw);
 
                 setStatus("Standart moda donuluyor...");
                 initGeneric(false);
@@ -784,6 +785,90 @@ public class MainActivity extends Activity {
     }
 
     /** PSA oturumunu ac ve cevap veren bloklari bul. */
+    // ---------------------------------------------------------------- ZF otomatik sanziman (K-line 0xA4)
+
+    static final String ZF_HEADER = "81A4F1";
+    static final int[] ZF_SCAN_LIDS = {0x80, 0x82, 0xA0, 0xC0, 0xC1, 0xC2, 0xFE};
+    static final int[] ZF_LOG_LIDS = {0xC0, 0xC2, 0xC1};
+
+    /** Tam taramanin sanziman bolumu: sadece okuma (oturum, kimlik, ariza kodlari, bloklar, 21 xx taramasi). */
+    private void gearboxScan(Elm e, PrintWriter pw) throws IOException {
+        pw.println("\n== Otomatik sanziman (ZF, K-line 0xA4, sadece okuma) ==");
+        setStatus("Sanziman beynine baglaniliyor (0xA4)...");
+        kLineInit(e, ZF_HEADER, pw);
+        String r = e.cmd("10C0", 6000);
+        pw.println("10C0 -> " + r.replace("\n", " | "));
+        if (Obd.rawMatch(r, "50") == null) {
+            r = e.cmd("81", 4000);
+            pw.println("81 -> " + r.replace("\n", " | "));
+        }
+        setStatus("Sanziman ariza kodlari...");
+        String dr = e.cmd("17FF00", 6000);
+        pw.println("\n-- Sanziman ariza kodlari (17 FF 00) --");
+        List<String> codes = Sid803.parseZfDtcs(dr);
+        pw.println(codes.isEmpty() ? "yok / okunamadi" : String.join("\n", codes));
+        pw.println("ham: " + dr.replace("\n", " | "));
+        if (!codes.isEmpty()) log("Sanziman kodlari: " + codes);
+        setStatus("Sanziman verileri okunuyor...");
+        pw.println("\n-- Sanziman verileri (isimli, kaynak: PSA-RE BVA_ZF) --");
+        for (int lid : ZF_SCAN_LIDS) {
+            String hx = String.format(Locale.US, "%02X", lid);
+            String rr = e.cmd("21" + hx, 4000);
+            int[] data = Obd.payload(rr, "61" + hx);
+            pw.println("\n[21 " + hx + "] " + (data == null ? "cevap yok: " + rr.replace("\n", " | ") : Obd.rawMatch(rr, "61" + hx)));
+            if (data == null) continue;
+            for (String[] v : Sid803.decode(lid, data, ZfData.PARAMS)) {
+                String lab = Sid803.zfEnum(lid, v[0], v[1]);
+                pw.println("  " + v[0] + " = " + v[1] + " " + v[2] + (lab == null ? "" : " (" + lab + ")"));
+            }
+        }
+        pw.flush();
+        pw.println("\n-- Sanziman okuma tanimlayicilari (21 00..FF) --");
+        int found = 0;
+        for (int i = 0; i <= 0xFF; i++) {
+            if (i % 16 == 0) {
+                setStatus("Sanziman 21xx taramasi: " + i + "/256, bulunan " + found);
+                e.cmd("3E", 2000);
+            }
+            String id = String.format(Locale.US, "21%02X", i);
+            String rr = e.cmd(id, 3000);
+            String pos = Obd.rawMatch(rr, String.format(Locale.US, "61%02X", i));
+            if (pos != null) { pw.println(id + " -> " + pos); found++; }
+        }
+        pw.println("Cevap veren: " + found);
+        log("Sanziman taramasi: " + found + " blok cevap verdi");
+        pw.flush();
+    }
+
+    /**
+     * Surus kaydi: motor oturumu acikken sanzimani da okumayi dener. Once dogrudan 21 C0, olmazsa 81 ve 10 C0 ile
+     * ikinci oturum. Her durumda baslik motora geri doner ve motorun hala cevap verdigi kontrol edilir.
+     */
+    private boolean attachGearbox(Elm e, String sfx) throws IOException {
+        e.cmd("ATSH" + ZF_HEADER);
+        boolean ok = Obd.payload(e.cmd("21C0" + sfx, 2500), "61C0") != null;
+        if (!ok) {
+            log("Sanziman: dogrudan okuma yok, ikinci oturum deneniyor (81, 10C0)");
+            e.cmd("81", 3000);
+            e.cmd("10C0", 3000);
+            ok = Obd.payload(e.cmd("21C0" + sfx, 2500), "61C0") != null;
+        }
+        e.cmd("ATSH" + psaHeader);
+        if (Obd.payload(e.cmd("21C0" + sfx, 2500), "61C0") == null) {
+            log("Sanziman denemesinden sonra motor cevap vermedi, motor oturumu yenileniyor");
+            switchToPsa(e, true);
+            if (ok) {
+                // ikinci deneme: motor yeniden acildiktan sonra sanziman hala okunuyor mu
+                e.cmd("ATSH" + ZF_HEADER);
+                ok = Obd.payload(e.cmd("21C0" + sfx, 2500), "61C0") != null;
+                e.cmd("ATSH" + psaHeader);
+                if (Obd.payload(e.cmd("21C0" + sfx, 2500), "61C0") == null) { switchToPsa(e, true); ok = false; }
+            }
+        }
+        log(ok ? "Sanziman (0xA4) kayda eklendi" : "Sanziman kayitta okunamadi, sadece motor kaydediliyor");
+        return ok;
+    }
+
     private List<Integer> openPsaAndProbe(Elm e) throws IOException {
         List<Integer> lids = new ArrayList<>();
         switchToPsa(e, true);
@@ -792,6 +877,12 @@ public class MainActivity extends Activity {
             if (Obd.payload(e.cmd("21" + hx, 3000), "61" + hx) != null) lids.add(lid);
         }
         return lids;
+    }
+
+    private static String zfSel(String v) {
+        if (v == null) return "-";
+        String l = Sid803.zfEnum(0xC2, "SELECTOR_POSITION", v);
+        return l == null ? v : l;
     }
 
     private void addMark() {
@@ -879,6 +970,13 @@ public class MainActivity extends Activity {
                 }
             }
 
+            boolean zf = false;
+            if (psaOnly && !isCan) {
+                setStatus("Sanziman beyni (0xA4) kayda eklenmeye calisiliyor...");
+                zf = attachGearbox(e, sfx);
+            }
+            int zfMiss = 0;
+
             // Anlami bilinmeyen ama cevap veren bloklar: ham hex olarak kaydedilir (sonradan cozulebilsin)
             List<Integer> rawLids = new ArrayList<>();
             if (psaOnly) {
@@ -892,6 +990,7 @@ public class MainActivity extends Activity {
             for (int p : pids) head.append(',').append(Obd.name(p));
             for (int lid : lids) for (String c : Sid803.columns(lid)) head.append(',').append(c);
             for (int lid : rawLids) head.append(',').append(String.format(Locale.US, "%02X_ham_hex", lid));
+            if (zf) for (int zl : ZF_LOG_LIDS) for (String c : Sid803.columns(zl, ZfData.PARAMS, "SANZ_")) head.append(',').append(c);
             head.append(",yeniden_baglanma");
             if (sens != null) head.append(',').append(PhoneSensors.HEADER);
             head.append(",isaret,rehber_adimi");
@@ -962,6 +1061,30 @@ public class MainActivity extends Activity {
                     else raw = due(lid, rows) ? Obd.rawMatch(e.cmd("21" + hx + sfx, 2000), "61" + hx) : null;
                     row.append(',').append(raw == null ? "" : raw);
                 }
+                if (zf) {
+                    if (logging) e.cmd("ATSH" + ZF_HEADER);
+                    boolean any = false;
+                    for (int zl : ZF_LOG_LIDS) {
+                        String hx = String.format(Locale.US, "%02X", zl);
+                        int[] data = null;
+                        if (logging && (zl != 0xC1 || rows % 5 == 0)) {
+                            data = Obd.payload(e.cmd("21" + hx + sfx, 2000), "61" + hx);
+                            if (data != null) any = true;
+                        }
+                        for (String[] v : Sid803.decode(zl, data, ZfData.PARAMS)) {
+                            row.append(',').append(v[1]);
+                            if (data != null) last.put("SANZ" + hx + "_" + v[0], v[1]);
+                        }
+                    }
+                    e.cmd("ATSH" + psaHeader);
+                    zfMiss = any ? 0 : zfMiss + 1;
+                    if (zfMiss >= 6) {
+                        zf = false;
+                        log("Sanziman 6 satirdir cevap vermiyor; bu kayitta sanziman okumasi durduruldu (kolonlar bos kalir)");
+                    }
+                } else if (head.indexOf("SANZ_") >= 0) {
+                    for (int zl : ZF_LOG_LIDS) for (int k = 0; k < Sid803.columns(zl, ZfData.PARAMS, "").size(); k++) row.append(',');
+                }
                 row.append(',').append(reconnects);
                 String gpsSpeed = "-";
                 if (sens != null) {
@@ -991,6 +1114,7 @@ public class MainActivity extends Activity {
                     try {
                         if (psaOnly || !isCan) switchToPsa(e, true); else switchToGeneric(e);
                         if (!psaOnly) switchToGeneric(e);
+                        if (psaOnly && head.indexOf("SANZ_") >= 0) { zf = attachGearbox(e, sfx); zfMiss = 0; }
                     } catch (IOException ex) {
                         log("Yeniden baglanma hatasi: " + ex.getMessage());
                     }
@@ -1004,6 +1128,7 @@ public class MainActivity extends Activity {
                                 + "Hava: %s / istenen %s mg%n"
                                 + "Ray: %s / istenen %s bar | Pedal: %s %%%n"
                                 + "Enjektor 1-4: %s %s %s %s%n"
+                                + "Sanziman: yag %s C | kol %s | giris/cikis %s / %s rpm%n"
                                 + "GPS hiz: %s km/h%n"
                                 + "%d satir, %.0f sn (%.2f satir/sn), yeniden baglanma: %d",
                         pick(last, "C0_ENGINE_SPEED", "01_0C"), pick(last, "C4_VEHICLE_SPEED", "01_0D"),
@@ -1016,6 +1141,9 @@ public class MainActivity extends Activity {
                         pick(last, "C8_CYLINDER_INJECTOR_2_FLOW_CORRECTION", null),
                         pick(last, "C8_CYLINDER_INJECTOR_3_FLOW_CORRECTION", null),
                         pick(last, "C8_CYLINDER_INJECTOR_4_FLOW_CORRECTION", null),
+                        pick(last, "SANZC0_OIL_TEMPERATURE", null),
+                        zfSel(last.get("SANZC2_SELECTOR_POSITION")),
+                        pick(last, "SANZC0_AUTO_INPUT_SPEED", null), pick(last, "SANZC0_AUTO_OUTPUT_SPEED", null),
                         gpsSpeed, rows, secs, rows / Math.max(secs, 0.1), reconnects);
                 runOnUiThread(() -> live.setText(txt));
             }

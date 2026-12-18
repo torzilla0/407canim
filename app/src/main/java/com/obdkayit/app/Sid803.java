@@ -34,20 +34,28 @@ final class Sid803 {
 
     /** CSV sutun adlari, ornek: C8_CYLINDER_INJECTOR_1_FLOW_CORRECTION_pct */
     static List<String> columns(int lid) {
+        return columns(lid, Sid803Data.PARAMS, "");
+    }
+
+    static List<String> columns(int lid, Object[][] table, String prefix) {
         List<String> out = new ArrayList<>();
-        for (Object[] p : Sid803Data.PARAMS) {
+        for (Object[] p : table) {
             if ((Integer) p[0] != lid) continue;
             String u = (String) p[9];
             String unit = u.equals("%") ? "pct" : sanitize(u);
-            out.add(String.format(Locale.US, "%02X_", lid) + p[1] + (unit.isEmpty() ? "" : "_" + unit));
+            out.add(prefix + String.format(Locale.US, "%02X_", lid) + p[1] + (unit.isEmpty() ? "" : "_" + unit));
         }
         return out;
     }
 
     /** 61 <lid> sonrasindaki veri byte'larini isim-deger listesine cevirir (columns() ile ayni sira). */
     static List<String[]> decode(int lid, int[] data) {
+        return decode(lid, data, Sid803Data.PARAMS);
+    }
+
+    static List<String[]> decode(int lid, int[] data, Object[][] table) {
         List<String[]> out = new ArrayList<>();
-        for (Object[] p : Sid803Data.PARAMS) {
+        for (Object[] p : table) {
             if ((Integer) p[0] != lid) continue;
             out.add(new String[]{(String) p[1], value(p, data), (String) p[9]});
         }
@@ -75,6 +83,29 @@ final class Sid803 {
     }
 
     /** 17 FF 00 cevabi: 57 <adet> sonra her ariza icin 3 byte (kod_hi kod_lo durum). */
+    private static final Map<String, String> ZF_DTC = new HashMap<>();
+    private static final Map<String, String> ZF_ENUM = new HashMap<>();
+    static {
+        for (String[] d : ZfData.DTCS) ZF_DTC.put(d[0], d[1]);
+        for (String[] d : ZfData.ENUMS) ZF_ENUM.put(d[0] + "/" + d[1] + "/" + d[2], d[3]);
+    }
+
+    /** ZF sanziman: sayisal degerin anlami (or. vites kolu 4 = D), yoksa null */
+    static String zfEnum(int lid, String name, String value) {
+        return ZF_ENUM.get(String.format(Locale.US, "%02X", lid) + "/" + name + "/" + value);
+    }
+
+    static List<String> parseZfDtcs(String resp) {
+        List<String> out = new ArrayList<>();
+        for (String line : parseDtcs(resp)) {
+            String code = line.split(" ")[0];
+            String n = ZF_DTC.get(code);
+            String st = line.contains("[durum") ? line.substring(line.indexOf("[durum")) : "";
+            out.add(code + " " + (n == null ? "" : n) + " " + st);
+        }
+        return out;
+    }
+
     static List<String> parseDtcs(String resp) {
         List<String> out = new ArrayList<>();
         int[] b = Obd.payload(resp, "57");

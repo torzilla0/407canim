@@ -67,3 +67,7 @@ adımlarında tek düğme ilgili işi yapar. Açıklama penceresine senaryo adı
 
 ## İşaret düğmesi ve ses kaydı (build-28)
 Kayıt sırasında "İŞARET KOY" düğmesi CSV'deki `isaret` kolonuna sıra numarası yazar. "Motor sesini de kaydet" işaretliyse kayıtla birlikte `surus_…_ses.m4a` dosyası tutulur; `ses_kaydi_sn` kolonu her satırın ses dosyasındaki saniyesini verir. S17 rehberli senaryosu sabah soğuk marş ve tiz ses testi için.
+
+## Otomatik şanzıman (ZF, K-line 0xA4) (build-32)
+- Tam taramanın sonunda şanzıman bölümü: oturum, arıza kodları (adlarıyla), 80/82/A0/C0/C1/C2/FE blokları ve 21 00..FF taraması. Tanımlar PSA-RE `BVA_ZF`'den `araclar/zf_uret.py` ile üretilen `ZfData.java`'da.
+- Sürüş kaydı: motor oturumu açıkken şanzıman da okunmaya çalışılır (önce doğrudan, olmazsa 81 + 10 C0). Başarırsa `SANZ_C0_…` (motor/giriş/çıkış devri, tork, pedal, yağ sıcaklığı), `SANZ_C2_…` (vites kolu, program, kickdown, kilitler, valfler) ve 5 satırda bir `SANZ_C1_…` (basınç regülatörü akımları) kolonları eklenir. 6 satır üst üste cevap yoksa şanzıman okuması o kayıtta durur, motor kaydı sürer. Şanzımana komut gönderilmez.

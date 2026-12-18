@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private CheckBox cbPsa, cbSensors, cbAudio;
     private Button bMark;
     private volatile int markCount = 0, pendingMark = 0;
+    private volatile String pendingGuideStep = null;
     private volatile boolean pendingLogStart = false;
 
     // Rehberli senaryo
@@ -304,6 +305,11 @@ public class MainActivity extends Activity {
 
     private void nextGuideStep() {
         if (guide == null) return;
+        if (logging) {
+            // Rehber adimi kayitta otomatik isaretlenir: elle ISARET KOY'a basmak gerekmez
+            pendingGuideStep = String.valueOf(guideStep + 1);
+            log("Rehber adimi " + (guideStep + 1) + " gecildi");
+        }
         guideStep++;
         if (guideStep >= guide.steps.length) {
             toast(guide.title + " tamamlandi");
@@ -815,7 +821,7 @@ public class MainActivity extends Activity {
             for (int lid : rawLids) head.append(',').append(String.format(Locale.US, "%02X_ham_hex", lid));
             head.append(",yeniden_baglanma");
             if (sens != null) head.append(',').append(PhoneSensors.HEADER);
-            head.append(",isaret");
+            head.append(",isaret,rehber_adimi");
             if (withAudio) head.append(",ses_kaydi_sn");
             pw.println(head);
             if (withAudio) {
@@ -894,6 +900,9 @@ public class MainActivity extends Activity {
                 int mk = pendingMark;
                 pendingMark = 0;
                 row.append(',').append(mk > 0 ? String.valueOf(mk) : "");
+                String gs = pendingGuideStep;
+                pendingGuideStep = null;
+                row.append(',').append(gs != null ? gs : "");
                 if (withAudio) row.append(',').append(rec != null
                         ? String.format(Locale.US, "%.2f", (System.currentTimeMillis() - audioT0) / 1000.0) : "");
                 if (!logging) break;

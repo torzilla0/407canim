@@ -102,102 +102,163 @@ public class MainActivity extends Activity {
         dir = getExternalFilesDir(null);
         if (dir == null) dir = getFilesDir();
 
+        // ---- Arayuz (sadece gorunum; islevler ayni metotlari cagirir) ----
+        getWindow().getDecorView().setBackgroundColor(C_BG);
+        if (Build.VERSION.SDK_INT >= 21) getWindow().setStatusBarColor(C_HEADER);
+
+        // Sabit ust serit: baslik + durum etiketi + durum satiri
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(16), dp(14), dp(16), dp(10));
+        header.setBackgroundColor(C_HEADER);
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("OBD Kayıt · Peugeot 407");
+        title.setTextSize(20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(C_TEXT);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        chip = new TextView(this);
+        chip.setTextSize(12);
+        chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        titleRow.addView(chip);
+        header.addView(titleRow);
+        status = new TextView(this);
+        status.setText("1) Cihaz seç  2) Bağlan  3) Tam tarama  4) Kayıt");
+        status.setTextColor(C_SUB);
+        status.setTextSize(14);
+        status.setPadding(0, dp(6), 0, 0);
+        header.addView(status);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(14);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(dp(12), dp(8), dp(12), dp(24));
 
-        TextView title = new TextView(this);
-        title.setText("OBD Kayit - Peugeot 407");
-        title.setTextSize(22);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
-
-        status = new TextView(this);
-        status.setText("1) Cihaz sec  2) Baglan  3) Tam tarama  4) Kayit");
-        status.setPadding(0, dp(6), 0, dp(6));
-        root.addView(status);
-
-        guideBox = new LinearLayout(this);
-        guideBox.setOrientation(LinearLayout.VERTICAL);
-        guideBox.setPadding(dp(8), dp(8), dp(8), dp(8));
+        // Rehber paneli (vurgulu kart)
+        guideBox = card(root, null);
+        guideBox.setBackground(rounded(C_GUIDE, 14, C_PRIMARY));
         guideText = new TextView(this);
         guideText.setTextSize(17);
+        guideText.setTextColor(C_TEXT);
+        guideText.setLineSpacing(0, 1.15f);
         guideBox.addView(guideText);
-        guideAct = button("Devam", v -> guideAction());
+        guideAct = button("Devam", C_PRIMARY, v -> guideAction());
+        guideAct.setTextSize(18);
         guideBox.addView(guideAct);
-        guideBox.addView(button("Rehberi kapat", v -> closeGuide()));
+        guideBox.addView(button("Rehberi kapat", C_BTN2, v -> closeGuide()));
         guideBox.setVisibility(android.view.View.GONE);
-        root.addView(guideBox);
 
-        bDevice = button("Cihaz sec", v -> chooseDevice());
-        root.addView(bDevice);
-        root.addView(button("Baglan", v -> connect()));
-        root.addView(button("Tam tarama (rapor + PSA)", v -> fullScan()));
-        root.addView(button("Rehberli senaryo sec", v -> chooseGuide()));
-        root.addView(button("K-line adres taramasi (sadece okuma, ~3 dk)", v -> addrScan()));
-        root.addView(button("CAN testi: dinle + beyinleri sor (sadece okuma, ~2 dk)", v -> canTest()));
+        // Baglanti
+        LinearLayout cConn = card(root, "Bağlantı");
+        LinearLayout connRow = row(cConn);
+        bDevice = button("Cihaz seç", C_BTN, v -> chooseDevice());
+        connRow.addView(bDevice, weight());
+        connRow.addView(button("Bağlan", C_PRIMARY, v -> connect()), weight());
 
-        cbPsa = new CheckBox(this);
-        cbPsa.setText("Kayitta PSA verilerini de oku (enjektor, turbo istenen/olculen, rail, FAP...)");
-        cbPsa.setChecked(true);
-        root.addView(cbPsa);
+        // Kayit
+        LinearLayout cRec = card(root, "Kayıt");
+        bLog = button("Kaydı başlat", C_GREEN, v -> toggleLogging());
+        bLog.setTextSize(19);
+        bLog.setMinHeight(dp(64));
+        cRec.addView(bLog);
+        bGearLog = button(GEAR_BTN, C_BTN, v -> toggleLogging(true));
+        cRec.addView(bGearLog);
+        cRec.addView(subLabel("Kayıt seçenekleri"));
+        cbPsa = check(cRec, "PSA verilerini de oku (enjektör, turbo istenen/ölçülen, ray, FAP…)");
+        cbSensors = check(cRec, "Telefon sensörleri (GPS konum/hız/rakım, ivme, basınç)");
+        cbSensors.setOnCheckedChangeListener((b2, c) -> { if (c) askPhonePerms(); });
+        cbAudio = check(cRec, "Motor sesini de kaydet (mikrofon)");
+        cbAudio.setOnCheckedChangeListener((b2, c) -> { if (c) askPhonePerms(); });
+        cRec.addView(button("Telefon izinlerini kontrol et (konum, mikrofon)", C_BTN2, v -> permStatus()));
 
-        cbSensors = new CheckBox(this);
-        cbSensors.setText("Kayda telefon sensorlerini ekle (GPS konum/hiz/rakim, ivme, basinc)");
-        cbSensors.setChecked(true);
-        cbSensors.setOnCheckedChangeListener((b, c) -> { if (c) askPhonePerms(); });
-        root.addView(cbSensors);
-
-        cbAudio = new CheckBox(this);
-        cbAudio.setText("Kayitla birlikte motor sesini de kaydet (mikrofon)");
-        cbAudio.setChecked(true);
-        cbAudio.setOnCheckedChangeListener((b, c) -> { if (c) askPhonePerms(); });
-        root.addView(cbAudio);
-        root.addView(button("Telefon izinlerini kontrol et (konum, mikrofon)", v -> permStatus()));
-
-        bLog = button("Kaydi baslat", v -> toggleLogging());
-        root.addView(bLog);
-        bGearLog = button(GEAR_BTN, v -> toggleLogging(true));
-        root.addView(bGearLog);
-        bMark = button("ISARET KOY (kayit sirasinda)", v -> addMark());
-        bMark.setTextSize(20);
-        root.addView(bMark);
-
+        // Canli veri paneli
+        LinearLayout cLive = card(root, "Canlı veri");
         live = new TextView(this);
-        live.setTextSize(18);
+        live.setTextSize(16);
         live.setTypeface(Typeface.MONOSPACE);
-        live.setPadding(0, dp(8), 0, dp(8));
-        root.addView(live);
+        live.setTextColor(C_LIVE);
+        live.setText("Kayıt başlayınca canlı değerler burada görünür.");
+        live.setPadding(dp(12), dp(12), dp(12), dp(12));
+        live.setBackground(rounded(C_LIVEBG, 10, 0));
+        cLive.addView(live);
 
-        root.addView(button("Dosyalari paylas", v -> shareFiles()));
+        // Tarama
+        LinearLayout cScan = card(root, "Tarama");
+        LinearLayout scanRow = row(cScan);
+        scanRow.addView(button("Tam tarama", C_PRIMARY, v -> fullScan()), weight());
+        scanRow.addView(button("Rehberli senaryo", C_BTN, v -> chooseGuide()), weight());
+        cScan.addView(subLabel("Tam tarama: rapor + PSA blokları + şanzıman. Rehber: adım adım test senaryoları."));
 
-        TextView at = new TextView(this);
-        at.setText("Aktuator testi (araca komut gonderir, onay ister)");
-        at.setPadding(0, dp(12), 0, 0);
-        root.addView(at);
-        root.addView(button("Turbo vakum valfi testi", v -> turboTest()));
+        // Dosyalar
+        LinearLayout cFiles = card(root, "Dosyalar");
+        cFiles.addView(button("Dosyaları paylaş", C_BTN, v -> shareFiles()));
 
-        TextView ct = new TextView(this);
-        ct.setText("Komut konsolu (sadece okuma; yazma komutlari engellenir)");
-        ct.setPadding(0, dp(12), 0, 0);
-        root.addView(ct);
+        // Gelismis (kapali baslar)
+        LinearLayout cAdv = card(root, null);
+        TextView advHead = new TextView(this);
+        advHead.setText("Gelişmiş  ▸");
+        advHead.setTextSize(17);
+        advHead.setTypeface(Typeface.DEFAULT_BOLD);
+        advHead.setTextColor(C_TEXT);
+        advHead.setPadding(0, dp(4), 0, dp(4));
+        cAdv.addView(advHead);
+        LinearLayout adv = new LinearLayout(this);
+        adv.setOrientation(LinearLayout.VERTICAL);
+        adv.setVisibility(android.view.View.GONE);
+        cAdv.addView(adv);
+        advHead.setOnClickListener(v -> {
+            boolean open = adv.getVisibility() != android.view.View.VISIBLE;
+            adv.setVisibility(open ? android.view.View.VISIBLE : android.view.View.GONE);
+            advHead.setText(open ? "Gelişmiş  ▾" : "Gelişmiş  ▸");
+        });
+        adv.addView(subLabel("Bağlantı testleri (sadece okuma)"));
+        adv.addView(button("K-line adres taraması (~3 dk)", C_BTN, v -> addrScan()));
+        adv.addView(button("CAN testi: dinle + beyinleri sor (~2 dk)", C_BTN, v -> canTest()));
+        adv.addView(subLabel("Aktüatör testi (araca komut gönderir, onay ister)"));
+        adv.addView(button("Turbo vakum valfi testi", C_AMBER, v -> turboTest()));
+        adv.addView(subLabel("Komut konsolu (yazma komutları engellenir)"));
         consoleIn = new EditText(this);
-        consoleIn.setHint("orn. ATRV, 0105, ATSH8110F1, 21A0");
+        consoleIn.setHint("örn. ATRV, 0105, ATSH8110F1, 21A0");
         consoleIn.setSingleLine(true);
+        consoleIn.setTextColor(C_TEXT);
+        consoleIn.setHintTextColor(C_SUB);
         consoleIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        root.addView(consoleIn);
-        root.addView(button("Gonder", v -> sendConsole()));
-
+        adv.addView(consoleIn);
+        adv.addView(button("Gönder", C_BTN, v -> sendConsole()));
+        adv.addView(subLabel("İletişim kaydı"));
         logView = new TextView(this);
         logView.setTypeface(Typeface.MONOSPACE);
-        logView.setTextSize(12);
-        logView.setPadding(0, dp(10), 0, 0);
-        root.addView(logView);
+        logView.setTextSize(11);
+        logView.setTextColor(C_SUB);
+        logView.setPadding(0, dp(6), 0, 0);
+        adv.addView(logView);
 
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
-        setContentView(sv);
+
+        // Alt sabit serit: ISARET KOY (sadece kayit sirasinda gorunur)
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setPadding(dp(12), dp(8), dp(12), dp(12));
+        bottom.setBackgroundColor(C_HEADER);
+        bMark = button("İŞARET KOY", C_AMBER, v -> addMark());
+        bMark.setTextSize(22);
+        bMark.setTypeface(Typeface.DEFAULT_BOLD);
+        bMark.setMinHeight(dp(72));
+        bottom.addView(bMark, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        markBar = bottom;
+        markBar.setVisibility(android.view.View.GONE);
+
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setBackgroundColor(C_BG);
+        screen.addView(header);
+        screen.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        screen.addView(markBar);
+        setContentView(screen);
+        updateChip();
 
         // Acilista tek seferde: Bluetooth + isaretli kutularin istedigi telefon izinleri
         if (Build.VERSION.SDK_INT >= 23) {
@@ -219,12 +280,125 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    // ---- Arayuz renkleri ve yardimcilari (sadece gorunum) ----
+    private static final int C_BG = 0xFF111418, C_HEADER = 0xFF0B0E12, C_CARD = 0xFF1B2027, C_GUIDE = 0xFF16243A,
+            C_TEXT = 0xFFE8EAED, C_SUB = 0xFF9AA3AD, C_PRIMARY = 0xFF2F6FDE, C_GREEN = 0xFF1F9D57,
+            C_RED = 0xFFD93A3A, C_AMBER = 0xFFE08A12, C_BTN = 0xFF2B323C, C_BTN2 = 0xFF222830,
+            C_LIVEBG = 0xFF07090C, C_LIVE = 0xFF9BE7B4, C_GRAY = 0xFF5F6670;
+    private TextView chip;
+    private LinearLayout markBar;
+
+    private android.graphics.drawable.GradientDrawable rounded(int color, int radiusDp, int strokeColor) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
+        return g;
+    }
+
     private Button button(String text, android.view.View.OnClickListener l) {
+        return button(text, C_BTN, l);
+    }
+
+    private Button button(String text, int color, android.view.View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
+        b.setTextColor(0xFFFFFFFF);
+        b.setTextSize(16);
+        b.setMinHeight(dp(52));
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b.setBackground(rounded(color, 12, 0));
+        b.setStateListAnimator(null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(5), 0, dp(5));
+        b.setLayoutParams(lp);
         b.setOnClickListener(l);
         return b;
+    }
+
+    private void tint(Button b, int color) { b.setBackground(rounded(color, 12, 0)); }
+
+    private LinearLayout card(LinearLayout parent, String heading) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        c.setBackground(rounded(C_CARD, 14, 0));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(6), 0, dp(6));
+        parent.addView(c, lp);
+        if (heading != null) {
+            TextView h = new TextView(this);
+            h.setText(heading);
+            h.setTextSize(17);
+            h.setTypeface(Typeface.DEFAULT_BOLD);
+            h.setTextColor(C_TEXT);
+            h.setPadding(0, 0, 0, dp(4));
+            c.addView(h);
+        }
+        return c;
+    }
+
+    private LinearLayout row(LinearLayout parent) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        parent.addView(r);
+        return r;
+    }
+
+    private LinearLayout.LayoutParams weight() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), dp(5), dp(3), dp(5));
+        return lp;
+    }
+
+    private TextView subLabel(String t) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(13);
+        v.setTextColor(C_SUB);
+        v.setPadding(0, dp(10), 0, dp(2));
+        return v;
+    }
+
+    private CheckBox check(LinearLayout parent, String t) {
+        CheckBox c = new CheckBox(this);
+        c.setText(t);
+        c.setChecked(true);
+        c.setTextColor(C_TEXT);
+        c.setTextSize(15);
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(C_PRIMARY));
+        c.setPadding(dp(4), dp(6), 0, dp(6));
+        parent.addView(c);
+        return c;
+    }
+
+    /** Ust seritteki durum etiketi: kayit / bagli / bagli degil. Sadece gorunum. */
+    private void updateChip() {
+        runOnUiThread(() -> {
+            if (chip == null) return;
+            String t; int col;
+            if (logging) { t = gearMode ? "● ŞANZIMAN KAYDI" : "● KAYIT"; col = C_RED; }
+            else if (elm != null) { t = "BAĞLI"; col = C_GREEN; }
+            else { t = "BAĞLI DEĞİL"; col = C_GRAY; }
+            chip.setText(t);
+            chip.setTextColor(0xFFFFFFFF);
+            chip.setBackground(rounded(col, 20, 0));
+        });
+    }
+
+    /** Kayit basladiginda/bittiginde dugme metinleri, renkleri ve ISARET seridi. Sadece gorunum. */
+    private void recordingUi(boolean rec) {
+        runOnUiThread(() -> {
+            bLog.setText(rec ? "■  Kaydı durdur" : "Kaydı başlat");
+            tint(bLog, rec ? C_RED : C_GREEN);
+            bGearLog.setText(rec ? "■  Kaydı durdur" : GEAR_BTN);
+            tint(bGearLog, rec ? C_RED : C_BTN);
+            if (markBar != null) markBar.setVisibility(rec ? android.view.View.VISIBLE : android.view.View.GONE);
+            updateChip();
+        });
     }
 
     private int dp(int v) {
@@ -243,6 +417,7 @@ public class MainActivity extends Activity {
 
     private void setStatus(String s) {
         runOnUiThread(() -> status.setText(s));
+        updateChip();
         log("# " + s);
     }
 
@@ -367,15 +542,15 @@ public class MainActivity extends Activity {
             guideBox.setVisibility(android.view.View.VISIBLE);
             Guide.Step st = guide.steps[guideStep];
             boolean lastStep = guideStep == guide.steps.length - 1;
-            guideText.setText(guide.title + "  |  Adim " + (guideStep + 1) + "/" + guide.steps.length + "\n\n" + st.text);
+            guideText.setText(guide.title + "\nAdım " + (guideStep + 1) + "/" + guide.steps.length + "\n\n" + st.text);
             String label;
             switch (st.act) {
-                case CONNECT: label = elm != null ? "Bagliyim, devam" : "Baglan"; break;
-                case SCAN: label = "Tam taramayi baslat"; break;
-                case LOG_START: label = logging ? "Kayit suruyor, devam" : "Kaydi baslat"; break;
-                case GEAR_LOG_START: label = logging ? "Kayit suruyor, devam" : "Sanziman kaydini baslat"; break;
-                case LOG_STOP: label = "Kaydi durdur"; break;
-                default: label = lastStep ? "Bitir" : "Yaptim, devam";
+                case CONNECT: label = elm != null ? "Bağlıyım, devam" : "Bağlan"; break;
+                case SCAN: label = "Tam taramayı başlat"; break;
+                case LOG_START: label = logging ? "Kayıt sürüyor, devam" : "Kaydı başlat"; break;
+                case GEAR_LOG_START: label = logging ? "Kayıt sürüyor, devam" : "Şanzıman kaydını başlat"; break;
+                case LOG_STOP: label = "Kaydı durdur"; break;
+                default: label = lastStep ? "Bitir" : "Yaptım, devam";
             }
             guideAct.setText(label);
         });
@@ -743,15 +918,14 @@ public class MainActivity extends Activity {
 
     private volatile boolean stayOnPsa = false;
 
-    static final String GEAR_BTN = "Sanziman kaydi baslat (sadece 0xA4, sadece okuma)";
+    static final String GEAR_BTN = "Şanzıman kaydı başlat (sadece 0xA4, sadece okuma)";
 
     private void toggleLogging() { toggleLogging(false); }
 
     private void toggleLogging(boolean gear) {
         if (logging) {
             logging = false;
-            bLog.setText("Kaydi baslat");
-            bGearLog.setText(GEAR_BTN);
+            recordingUi(false);
             return;
         }
         if (elm == null) { toast("Once baglan"); return; }
@@ -771,8 +945,7 @@ public class MainActivity extends Activity {
         pendingLogStart = false;
         logging = true;
         gearMode = gear;
-        bLog.setText("Kaydi durdur");
-        bGearLog.setText("Kaydi durdur");
+        recordingUi(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (gear) {
             final String gtag = guideTag;
@@ -1181,8 +1354,7 @@ public class MainActivity extends Activity {
             if (sens != null) sens.stop();
             logging = false;
             runOnUiThread(() -> {
-                bLog.setText("Kaydi baslat");
-                bGearLog.setText(GEAR_BTN);
+                recordingUi(false);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }
@@ -1407,8 +1579,7 @@ public class MainActivity extends Activity {
             logging = false;
             gearMode = false;
             runOnUiThread(() -> {
-                bLog.setText("Kaydi baslat");
-                bGearLog.setText(GEAR_BTN);
+                recordingUi(false);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }

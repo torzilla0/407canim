@@ -82,3 +82,12 @@ Kayıt sırasında "İŞARET KOY" düğmesi CSV'deki `isaret` kolonuna sıra num
 - Şanzımana sadece okuma istekleri (10C0, 21xx) gider; aktüatör testi yoktur.
 - Yeni rehber: **S18 Sabah soğuk marş: SANZIMAN kaydı + tiz ses** (S17'ye ek olarak D'de 15 sn bekleme adımı var).
 - Kayıttan sonra yapılan ilk tarama/kayıt adaptörü otomatik olarak sıfırlar ve motora döner.
+
+## Yeni arayüz (build-36)
+
+İşlevler değişmedi; sadece görünüm:
+- Sabit üst şerit: başlık, durum satırı ve renkli durum etiketi (BAĞLI DEĞİL / BAĞLI / KAYIT / ŞANZIMAN KAYDI).
+- Kartlar: Bağlantı, Kayıt (büyük başlat/durdur düğmesi + seçenekler), Canlı veri, Tarama, Dosyalar, Gelişmiş (kapalı başlar: adres taraması, CAN testi, turbo testi, konsol, iletişim kaydı).
+- İŞARET KOY yalnızca kayıt sırasında ekranın altında sabit ve büyük.
+- Rehber paneli vurgulu kart, "Adım x/y" ilerlemesi.
+- Koyu tema, Türkçe karakterli ekran metinleri. Dosya adları ve CSV kolonları aynı.

@@ -144,3 +144,9 @@ Tiz ses açısından önemli: ses vites geçişlerinde ve gaza basışta değiş
 - Şanzıman verisi bu kayıtta yok: motor oturumu açıkken 0xA4 kendi hızlı başlatması (ATFI) olmadan cevap vermedi (21C0, 81, 10C0 → NO DATA).
 - Ses analizi (telefon mikrofonu): ilk 10 dk'da belirgin, sonra kaybolan sürekli bir tiz ton bulunamadı. 1-16 kHz bant seviyeleri aynı devir/hızda erken ve geç dönemde benzer. Zayıf bir aday: ~810 Hz sabit frekanslı ton (devirle değişmiyor), yalnızca ilk ~5 dk'da (su < 31 °C) görülüyor; elektrik motoru (kalorifer fanı vb.) da olabilir. 47. sn'de 3468 Hz kısa bip (uyarı sesi).
 - Grafik: belgeler/s17_ozet.png
+
+## 2026-12-18 13:00 Uygulama: şanzıman kaydı modu (build-35)
+
+- Sürüşte şanzıman okunamadığı için ayrı mod eklendi: sadece 0xA4 ile bağlanır, motor okunmaz. Hesaplanan kolonlar: konvertör kayması, giriş/çıkış oranı. Rehber S18.
+- Rapor: raporlar/Peugeot_407_soguk_tarama_ve_S17_2026-12-18.pdf (13 sayfa).
+- Şanzıman büyük ihtimalle ZF 4HP20 (4 ileri): ZF beyni 2004, MV1/MV2 + 4 regülatör; plakadan doğrulanacak.

@@ -167,7 +167,7 @@ Tiz ses açısından önemli: ses vites geçişlerinde ve gaza basışta değiş
 - Tork konvertörü: P'de rölantide türbin motorun ~%92'si (783 → ~715 rpm), D'de duran araçta türbin 0 (normal). Kilitleme (motor = giriş devri) yağ 15 °C'de bile 2./3. viteste devreye girdi.
 - Kol P/R/N/D hepsi doğru okundu. MV1/MV2: 1. viteste 1/1, 2.-3. viteste 1/0.
 - Anormal bir şanzıman davranışı görülmedi.
-- Ses: belirgin, soğukta olup ısınınca kaybolan tonal bir tiz ses bulunamadı. Aynı şartta (D'de duran araç) soğuk (yağ 7-12 °C) ve ılık (yağ 37 °C) rölanti 1-6.5 kHz'de aynı seviyede. ~1650 Hz civarında devirle değişmeyen sabit bir ton baştan sona var (ısınınca kaybolmuyor).
-- 308. sn'de (14:09:30, P'de rölanti) tüm bantlarda ani 6-9 dB düşüş; 397. sn'de (14:11:00) geri geliyor. Ani açılıp kapanma → kapı/kalorifer fanı gibi bir değişiklik ya da gerçekten kapanan bir parça olabilir; kullanıcıya soruldu. Sessiz aralıkta ~1.3 Hz tık sesi (sinyal/dörtlü gibi) duyuluyor.
+- Ses (kullanıcı: ilk sürüşte gaza basınca ve vites geçişlerinde artan tiz ses, rölanti beklemesinden sonra kesildi): ölçümle doğrulandı. Aynı devir (±100), pedal (±12) ve hızda (±8 km/h) 1. sürüş − 2. sürüş: 1-2,5 kHz +4…+6 dB, 4,5-8 kHz +3…+8 dB (devirle artıyor); 100-300 Hz kontrol bandında fark yok. Tek tonlu dişli çizgisi yok, geniş bantlı tıslama/ıslık karakteri. Şanzıman verisi o sırada normal. Adaylar: egzoz flanşı/manifold sızıntısı (soğukta açık), hava hortumu kaçağı, kayışla dönen yardımcılar, soğuk yağda şanzıman pompası.
+- 308-397. sn arası P'de rölanti beklemesi (tüm bantlarda sessiz dönem; parça kapanması değil).
 - İŞARET: 433.6. sn (14:11:36).
-- Grafik: belgeler/s18_ozet.png
+- Grafik: belgeler/s18_ozet.png. Rapor: raporlar/Peugeot_407_ilk_sanziman_kaydi_S18_2026-12-19.pdf (7 sayfa).

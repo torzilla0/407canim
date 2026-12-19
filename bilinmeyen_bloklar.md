@@ -71,3 +71,15 @@ C7, 8A ve D1 için internette yayımlanmış bir tanım bulunamadı; PSA-RE dı�
 - C7 b15: soğuk marşta (1 °C) 181.6 sn, sıcak marşta (61 °C) 62 sn → süre sıcaklığa bağlı, ~180 sn tavan. Ard ısıtma (post-heating) en güçlü aday.
 - C7 b6: vites D/R'ye alınınca 8 → 14 → rölanti tork düzeltmesi yorumu güçlendi.
 - ZF FE: `61FEF5FCFFFF07861B0704050306121B0704FE00000001566154` → tarih 27.07.04 (iki kez), NB 1, yazılım 566154; yeniden programlama yok.
+
+## ZF 0xA4 — S18 sürüş kaydından (2026-12-19)
+
+- C0 düzeni: `61 C0 | motor(2B)/8 | giriş(2B)/8 | çıkış(2B)/8 | b6 | b7 | b8 | b9 | b10`.
+  - b6: PSA-RE "ENGINE_TORQUE = b6-100 Nm" → rölantide -73, tam gazda -37 çıkıyor; formül yanlış görünüyor. Ham değer 13-64, pedalla güçlü artıyor (r=0.86). Gerçek ölçek bilinmiyor.
+  - b7: 0-255, çıkış devriyle ilişkili (r=0.6), anlamı bilinmiyor.
+  - b8: 12-64, pedalla r=0.94 (tork isteği olabilir).
+  - b9: pedal ×2 (pedal % = b9/2, r=1.00).
+  - b10: yağ sıcaklığı + 55.
+- C2 b1 = kol: 00 P, 04 D, 05 N, 06 R (PSA-RE çözümü her zaman 0 veriyor, yanlış).
+- C2 b4: C0/C1 sadece 2. ve 3. viteste (konvertör kilitlemesi / kavrama olabilir). b5: 78 = 1. vites/duruş, 38 = 2.-3. vites, 58 = MV2 tek açık.
+- CA (`61CA02000000000000`) ve 8A tüm kayıt boyunca sabit.

@@ -67,3 +67,4 @@ Durum: henüz yapılmadı.
 S17'nin şanzıman versiyonu. Uygulamada **Rehberli senaryo sec > S18**. Sadece şanzıman beyni okunur (yağ sıcaklığı, motor/giriş/çıkış devri, konvertör kayması, vites oranı, kol, regülatör akımları); motor verisi bu kayıtta yok.
 Adımlar: elcik → kontak aç → bağlan → şanzıman kaydını başlat → marş → rölanti 30 sn → P-R-N-D → D'de frenle 15 sn bekle → P'de 2000 rpm → sürüş (ses duyulunca/kesilince İŞARET KOY) → durdur → açıklama.
 Amaç: tiz sesin şanzıman yağ sıcaklığı, konvertör kayması ve vites ile ilişkisini görmek.
+Durum: 19.12 14:04'te yapıldı (kayitlar/2026-12-19). Şanzıman normal; ses için kesin sonuç yok. Tekrarında ses duyulunca bir İŞARET, kesilince ikinci İŞARET koy.

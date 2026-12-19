@@ -150,3 +150,24 @@ Tiz ses açısından önemli: ses vites geçişlerinde ve gaza basışta değiş
 - Sürüşte şanzıman okunamadığı için ayrı mod eklendi: sadece 0xA4 ile bağlanır, motor okunmaz. Hesaplanan kolonlar: konvertör kayması, giriş/çıkış oranı. Rehber S18.
 - Rapor: raporlar/Peugeot_407_soguk_tarama_ve_S17_2026-12-18.pdf (13 sayfa).
 - Şanzıman büyük ihtimalle ZF 4HP20 (4 ileri): ZF beyni 2004, MV1/MV2 + 4 regülatör; plakadan doğrulanacak.
+
+## 2026-12-19 14:01 Soğuk tam tarama (kontak açık, motor kapalı)
+
+- Su 2 °C, yakıt 3 °C, emme havası 5 °C, atmosfer 915.9 mbar. Akü 11.98 V (kontak açık, motor kapalı; 18.12'de 12.09 V idi → biraz zayıf, soğuk sabah için sınırda).
+- Motor kodları değişmedi: P1644, P1614, P1351, P1598, P0102, P0113, P2562, P0299, U1118, P1693. P0102 ve P0113 durum 12, diğerleri 28.
+- Turbo konum kopyası yine %10.54 (kontak açıkta da sabit).
+- ZF kodları aynı üç kod (P1828, P1706, P1768), durum baytı bu kez 0x11 (18.12'de 0x12).
+- Not: 0100 / 0101 sorgularına iki beyin cevap veriyor (`4100983B0011` motor, `410080000010` ikinci beyin, büyük ihtimalle ZF).
+
+## 2026-12-19 14:04 S18 ilk şanzıman kaydı (build-36, sadece 0xA4), 9 dk 15 sn, ses kaydıyla
+
+- Bağlantı sağlam: 1455 satır (saniyede ~2.6), hiç yeniden bağlanma yok. Motor verisi bu modda yok.
+- Şanzıman yağı 4-5 °C → 38 °C (9 dk). Kayıt başında motor 887 rpm (marştan ~20 sn sonra).
+- Vites oranları 4HP20 ile uyumlu: 1. vites ~2.7, 2. ~1.45, 3. ~1.0 (4. vitese çıkmadı, en yüksek 54 km/h). Geçişler: 1→2 ~1770 rpm (pedal %44), 2→3 ~1910 rpm / 53 km/h; kickdown 3 kez, 100 pedalde 2→1.
+- Tork konvertörü: P'de rölantide türbin motorun ~%92'si (783 → ~715 rpm), D'de duran araçta türbin 0 (normal). Kilitleme (motor = giriş devri) yağ 15 °C'de bile 2./3. viteste devreye girdi.
+- Kol P/R/N/D hepsi doğru okundu. MV1/MV2: 1. viteste 1/1, 2.-3. viteste 1/0.
+- Anormal bir şanzıman davranışı görülmedi.
+- Ses: belirgin, soğukta olup ısınınca kaybolan tonal bir tiz ses bulunamadı. Aynı şartta (D'de duran araç) soğuk (yağ 7-12 °C) ve ılık (yağ 37 °C) rölanti 1-6.5 kHz'de aynı seviyede. ~1650 Hz civarında devirle değişmeyen sabit bir ton baştan sona var (ısınınca kaybolmuyor).
+- 308. sn'de (14:09:30, P'de rölanti) tüm bantlarda ani 6-9 dB düşüş; 397. sn'de (14:11:00) geri geliyor. Ani açılıp kapanma → kapı/kalorifer fanı gibi bir değişiklik ya da gerçekten kapanan bir parça olabilir; kullanıcıya soruldu. Sessiz aralıkta ~1.3 Hz tık sesi (sinyal/dörtlü gibi) duyuluyor.
+- İŞARET: 433.6. sn (14:11:36).
+- Grafik: belgeler/s18_ozet.png

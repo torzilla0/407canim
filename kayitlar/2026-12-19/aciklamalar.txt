@@ -1,0 +1,2 @@
+2026-12-19 14:04:08 | rapor_20261219_140124.txt | iletisim_20261219_140113.txt | (aciklama yok)
+2026-12-19 14:14:17 | sanziman_20261219_140413_soguk_motor_kisa_surus_isaretten_oncesi.csv | iletisim_20261219_140113.txt | soğuk motor kısa sürüş işaretten öncesi rölantiden sonra ses kesiliyor

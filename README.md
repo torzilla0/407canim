@@ -91,3 +91,14 @@ Kayıt sırasında "İŞARET KOY" düğmesi CSV'deki `isaret` kolonuna sıra num
 - İŞARET KOY yalnızca kayıt sırasında ekranın altında sabit ve büyük.
 - Rehber paneli vurgulu kart, "Adım x/y" ilerlemesi.
 - Koyu tema, Türkçe karakterli ekran metinleri. Dosya adları ve CSV kolonları aynı.
+
+## Tasarım iyileştirmesi (build-37)
+
+impeccable tasarım rehberiyle (Operate modu, Android) yapılan inceltme. İşlevler, buton eylemleri, dosya adları, CSV kolonları ve güvenlik engelleri aynı.
+
+- Kontrast: butonlardaki yazılar artık en az 4,5:1 (yeşil, kırmızı ve mavi koyulaştırıldı; amber butonlarda koyu yazı).
+- Buton hiyerarşisi: her kartta tek dolu birincil buton; ikincil eylemler tonlu, yardımcı/uyarı eylemleri çerçeveli (turbo testi amber çerçeveli).
+- Dokunma geri bildirimi: tüm butonlarda dalga (ripple) efekti; daha önce basınca hiçbir şey olmuyordu.
+- Simgeler: ▸ ▾ ● ■ karakterleri kaldırıldı; durum etiketinde çizilmiş nokta, Gelişmiş bölümünde çizilmiş ok.
+- Erişilebilirlik: Gelişmiş başlığı, onay kutuları ve konsol en az 48 dp; durum satırı ve etiketi ekran okuyucuya otomatik söyleniyor; kart başlıkları başlık olarak işaretli.
+- Düzen: tek tip ve boşluk ölçeği; tablette ve yatay ekranda içerik 640 dp genişlikte ortalanıyor; klavye açılınca ekran yeniden boyutlanıyor; gezinme çubuğu koyu.

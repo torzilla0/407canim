@@ -103,65 +103,90 @@ public class MainActivity extends Activity {
         if (dir == null) dir = getFilesDir();
 
         // ---- Arayuz (sadece gorunum; islevler ayni metotlari cagirir) ----
+        // build-37: impeccable (Operate modu) inceltmesi. Tek tip olcegi, tek bosluk olcegi,
+        // buton hiyerarsisi (dolu / tonlu / cerceveli), dokunma geri bildirimi (ripple),
+        // gercek cizilmis ikonlar, >=48dp dokunma alanlari, tablette 640dp icerik siniri.
         getWindow().getDecorView().setBackgroundColor(C_BG);
-        if (Build.VERSION.SDK_INT >= 21) getWindow().setStatusBarColor(C_HEADER);
+        if (Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(C_HEADER);
+            getWindow().setNavigationBarColor(C_HEADER);
+        }
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         // Sabit ust serit: baslik + durum etiketi + durum satiri
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(16), dp(14), dp(16), dp(10));
+        header.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         header.setBackgroundColor(C_HEADER);
+        LinearLayout headIn = capped();
+        headIn.setPadding(dp(S_L), dp(S_M), dp(S_L), dp(S_M));
+        header.addView(headIn, matchWrap());
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("OBD Kayıt · Peugeot 407");
-        title.setTextSize(20);
+        title.setText("OBD Kayıt");
+        title.setTextSize(T_TITLE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(C_TEXT);
-        titleRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView carName = new TextView(this);
+        carName.setText("Peugeot 407 2.0 HDi");
+        carName.setTextSize(T_LABEL);
+        carName.setTextColor(C_SUB);
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.addView(title);
+        titleCol.addView(carName);
+        titleRow.addView(titleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         chip = new TextView(this);
-        chip.setTextSize(12);
+        chip.setTextSize(T_CHIP);
         chip.setTypeface(Typeface.DEFAULT_BOLD);
-        chip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(10), dp(6), dp(12), dp(6));
+        chip.setCompoundDrawablePadding(dp(6));
+        chip.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         titleRow.addView(chip);
-        header.addView(titleRow);
+        headIn.addView(titleRow);
         status = new TextView(this);
         status.setText("1) Cihaz seç  2) Bağlan  3) Tam tarama  4) Kayıt");
         status.setTextColor(C_SUB);
-        status.setTextSize(14);
-        status.setPadding(0, dp(6), 0, 0);
-        header.addView(status);
+        status.setTextSize(T_BODY_S);
+        status.setLineSpacing(0, 1.15f);
+        status.setPadding(0, dp(S_S), 0, 0);
+        status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        headIn.addView(status);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(8), dp(12), dp(24));
+        LinearLayout root = capped();
+        root.setPadding(dp(S_M), dp(S_S), dp(S_M), dp(S_XL));
 
-        // Rehber paneli (vurgulu kart)
+        // Rehber paneli (vurgulu kart; tek birincil eylem)
         guideBox = card(root, null);
-        guideBox.setBackground(rounded(C_GUIDE, 14, C_PRIMARY));
+        guideBox.setBackground(rounded(C_GUIDE, R_CARD, C_PRIMARY_LINE));
         guideText = new TextView(this);
-        guideText.setTextSize(17);
+        guideText.setTextSize(T_GUIDE);
         guideText.setTextColor(C_TEXT);
-        guideText.setLineSpacing(0, 1.15f);
+        guideText.setLineSpacing(0, 1.2f);
+        guideText.setPadding(0, 0, 0, dp(S_S));
         guideBox.addView(guideText);
         guideAct = button("Devam", C_PRIMARY, v -> guideAction());
-        guideAct.setTextSize(18);
+        guideAct.setTextSize(T_BTN_L);
+        guideAct.setMinHeight(dp(56));
         guideBox.addView(guideAct);
-        guideBox.addView(button("Rehberi kapat", C_BTN2, v -> closeGuide()));
+        guideBox.addView(outlined("Rehberi kapat", C_SUB, v -> closeGuide()));
         guideBox.setVisibility(android.view.View.GONE);
 
         // Baglanti
         LinearLayout cConn = card(root, "Bağlantı");
         LinearLayout connRow = row(cConn);
         bDevice = button("Cihaz seç", C_BTN, v -> chooseDevice());
-        connRow.addView(bDevice, weight());
-        connRow.addView(button("Bağlan", C_PRIMARY, v -> connect()), weight());
+        connRow.addView(bDevice, weight(true));
+        connRow.addView(button("Bağlan", C_PRIMARY, v -> connect()), weight(false));
 
         // Kayit
         LinearLayout cRec = card(root, "Kayıt");
         bLog = button("Kaydı başlat", C_GREEN, v -> toggleLogging());
-        bLog.setTextSize(19);
+        bLog.setTextSize(T_BTN_L);
+        bLog.setTypeface(Typeface.DEFAULT_BOLD);
         bLog.setMinHeight(dp(64));
         cRec.addView(bLog);
         bGearLog = button(GEAR_BTN, C_BTN, v -> toggleLogging(true));
@@ -172,38 +197,44 @@ public class MainActivity extends Activity {
         cbSensors.setOnCheckedChangeListener((b2, c) -> { if (c) askPhonePerms(); });
         cbAudio = check(cRec, "Motor sesini de kaydet (mikrofon)");
         cbAudio.setOnCheckedChangeListener((b2, c) -> { if (c) askPhonePerms(); });
-        cRec.addView(button("Telefon izinlerini kontrol et (konum, mikrofon)", C_BTN2, v -> permStatus()));
+        cRec.addView(outlined("Telefon izinlerini kontrol et (konum, mikrofon)", C_SUB, v -> permStatus()));
 
-        // Canli veri paneli
+        // Canli veri paneli (monospace sadece olcum degerleri icin)
         LinearLayout cLive = card(root, "Canlı veri");
         live = new TextView(this);
-        live.setTextSize(16);
+        live.setTextSize(T_MONO);
         live.setTypeface(Typeface.MONOSPACE);
         live.setTextColor(C_LIVE);
+        live.setLineSpacing(0, 1.1f);
         live.setText("Kayıt başlayınca canlı değerler burada görünür.");
-        live.setPadding(dp(12), dp(12), dp(12), dp(12));
-        live.setBackground(rounded(C_LIVEBG, 10, 0));
+        live.setPadding(dp(S_M), dp(S_M), dp(S_M), dp(S_M));
+        live.setBackground(rounded(C_LIVEBG, R_INNER, C_OUTLINE));
         cLive.addView(live);
 
         // Tarama
         LinearLayout cScan = card(root, "Tarama");
         LinearLayout scanRow = row(cScan);
-        scanRow.addView(button("Tam tarama", C_PRIMARY, v -> fullScan()), weight());
-        scanRow.addView(button("Rehberli senaryo", C_BTN, v -> chooseGuide()), weight());
-        cScan.addView(subLabel("Tam tarama: rapor + PSA blokları + şanzıman. Rehber: adım adım test senaryoları."));
+        scanRow.addView(button("Tam tarama", C_PRIMARY, v -> fullScan()), weight(true));
+        scanRow.addView(button("Rehberli senaryo", C_BTN, v -> chooseGuide()), weight(false));
+        cScan.addView(note("Tam tarama: rapor + PSA blokları + şanzıman. Rehber: adım adım test senaryoları."));
 
         // Dosyalar
         LinearLayout cFiles = card(root, "Dosyalar");
         cFiles.addView(button("Dosyaları paylaş", C_BTN, v -> shareFiles()));
 
-        // Gelismis (kapali baslar)
+        // Gelismis (kapali baslar; cizilmis ok, 48dp dokunma alani, durum ekran okuyucuya soylenir)
         LinearLayout cAdv = card(root, null);
         TextView advHead = new TextView(this);
-        advHead.setText("Gelişmiş  ▸");
-        advHead.setTextSize(17);
+        advHead.setText("Gelişmiş");
+        advHead.setTextSize(T_SECTION);
         advHead.setTypeface(Typeface.DEFAULT_BOLD);
         advHead.setTextColor(C_TEXT);
-        advHead.setPadding(0, dp(4), 0, dp(4));
+        advHead.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        advHead.setMinHeight(dp(48));
+        advHead.setPadding(dp(S_XS), 0, dp(S_XS), 0);
+        advHead.setBackground(ripple(rounded(C_CARD, R_INNER, 0), R_INNER));
+        advHead.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Chevron(false, C_SUB, dp(20)), null);
+        advHead.setContentDescription("Gelişmiş bölüm, kapalı. Açmak için dokun.");
         cAdv.addView(advHead);
         LinearLayout adv = new LinearLayout(this);
         adv.setOrientation(LinearLayout.VERTICAL);
@@ -212,42 +243,59 @@ public class MainActivity extends Activity {
         advHead.setOnClickListener(v -> {
             boolean open = adv.getVisibility() != android.view.View.VISIBLE;
             adv.setVisibility(open ? android.view.View.VISIBLE : android.view.View.GONE);
-            advHead.setText(open ? "Gelişmiş  ▾" : "Gelişmiş  ▸");
+            advHead.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, new Chevron(open, C_SUB, dp(20)), null);
+            advHead.setContentDescription(open ? "Gelişmiş bölüm, açık. Kapatmak için dokun." : "Gelişmiş bölüm, kapalı. Açmak için dokun.");
         });
         adv.addView(subLabel("Bağlantı testleri (sadece okuma)"));
         adv.addView(button("K-line adres taraması (~3 dk)", C_BTN, v -> addrScan()));
         adv.addView(button("CAN testi: dinle + beyinleri sor (~2 dk)", C_BTN, v -> canTest()));
         adv.addView(subLabel("Aktüatör testi (araca komut gönderir, onay ister)"));
-        adv.addView(button("Turbo vakum valfi testi", C_AMBER, v -> turboTest()));
+        adv.addView(outlined("Turbo vakum valfi testi", C_AMBER, v -> turboTest()));
         adv.addView(subLabel("Komut konsolu (yazma komutları engellenir)"));
         consoleIn = new EditText(this);
         consoleIn.setHint("örn. ATRV, 0105, ATSH8110F1, 21A0");
         consoleIn.setSingleLine(true);
+        consoleIn.setTextSize(T_BODY);
+        consoleIn.setTypeface(Typeface.MONOSPACE);
         consoleIn.setTextColor(C_TEXT);
         consoleIn.setHintTextColor(C_SUB);
+        consoleIn.setMinHeight(dp(48));
+        consoleIn.setPadding(dp(S_M), 0, dp(S_M), 0);
+        consoleIn.setBackground(rounded(C_LIVEBG, R_INNER, C_OUTLINE));
         consoleIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        adv.addView(consoleIn);
+        consoleIn.setContentDescription("Komut konsolu girişi");
+        LinearLayout.LayoutParams ciLp = matchWrap();
+        ciLp.setMargins(0, dp(S_XS), 0, dp(S_XS));
+        adv.addView(consoleIn, ciLp);
         adv.addView(button("Gönder", C_BTN, v -> sendConsole()));
         adv.addView(subLabel("İletişim kaydı"));
         logView = new TextView(this);
         logView.setTypeface(Typeface.MONOSPACE);
-        logView.setTextSize(11);
+        logView.setTextSize(T_LOG);
         logView.setTextColor(C_SUB);
-        logView.setPadding(0, dp(6), 0, 0);
+        logView.setPadding(0, dp(S_S), 0, 0);
         adv.addView(logView);
 
         ScrollView sv = new ScrollView(this);
-        sv.addView(root);
+        LinearLayout svIn = new LinearLayout(this);
+        svIn.setOrientation(LinearLayout.VERTICAL);
+        svIn.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        svIn.addView(root, matchWrap());
+        sv.addView(svIn);
 
-        // Alt sabit serit: ISARET KOY (sadece kayit sirasinda gorunur)
+        // Alt sabit serit: ISARET KOY (sadece kayit sirasinda gorunur; tek, en buyuk eylem)
         LinearLayout bottom = new LinearLayout(this);
-        bottom.setPadding(dp(12), dp(8), dp(12), dp(12));
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         bottom.setBackgroundColor(C_HEADER);
+        LinearLayout bottomIn = capped();
+        bottomIn.setPadding(dp(S_M), dp(S_S), dp(S_M), dp(S_M));
+        bottom.addView(bottomIn, matchWrap());
         bMark = button("İŞARET KOY", C_AMBER, v -> addMark());
-        bMark.setTextSize(22);
+        bMark.setTextSize(T_MARK);
         bMark.setTypeface(Typeface.DEFAULT_BOLD);
         bMark.setMinHeight(dp(72));
-        bottom.addView(bMark, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        bottomIn.addView(bMark, matchWrap());
         markBar = bottom;
         markBar.setVisibility(android.view.View.GONE);
 
@@ -281,10 +329,19 @@ public class MainActivity extends Activity {
     }
 
     // ---- Arayuz renkleri ve yardimcilari (sadece gorunum) ----
-    private static final int C_BG = 0xFF111418, C_HEADER = 0xFF0B0E12, C_CARD = 0xFF1B2027, C_GUIDE = 0xFF16243A,
-            C_TEXT = 0xFFE8EAED, C_SUB = 0xFF9AA3AD, C_PRIMARY = 0xFF2F6FDE, C_GREEN = 0xFF1F9D57,
-            C_RED = 0xFFD93A3A, C_AMBER = 0xFFE08A12, C_BTN = 0xFF2B323C, C_BTN2 = 0xFF222830,
+    // Renkler: metin kontrasti >=4.5:1 olacak sekilde ayarli (beyaz yazi: mavi 5.6, yesil 4.8,
+    // kirmizi 5.5; amber uzerinde koyu yazi 6.8). Koyu tema bilincli: arac ici, gece/gunduz kullanim.
+    private static final int C_BG = 0xFF111418, C_HEADER = 0xFF0B0E12, C_CARD = 0xFF1A1F26, C_GUIDE = 0xFF15233A,
+            C_TEXT = 0xFFE8EAED, C_SUB = 0xFFA3ACB6, C_OUTLINE = 0xFF333B46,
+            C_PRIMARY = 0xFF2B63CC, C_PRIMARY_LINE = 0xFF4A7FE0, C_GREEN = 0xFF17834A,
+            C_RED = 0xFFC42F2B, C_AMBER = 0xFFE08A12, C_ON_AMBER = 0xFF1F1400, C_BTN = 0xFF2A313B,
             C_LIVEBG = 0xFF07090C, C_LIVE = 0xFF9BE7B4, C_GRAY = 0xFF5F6670;
+    // Tip olcegi (sp) — Material rollerine yakin: baslik, bolum, govde, etiket.
+    private static final float T_TITLE = 20, T_SECTION = 16, T_BODY = 15, T_BODY_S = 14, T_LABEL = 13,
+            T_CHIP = 12, T_BTN = 16, T_BTN_L = 18, T_MARK = 22, T_GUIDE = 17, T_MONO = 15, T_LOG = 12;
+    // Bosluk olcegi (dp) ve kose yaricaplari.
+    private static final int S_XS = 4, S_S = 8, S_M = 12, S_L = 16, S_XL = 24, R_CARD = 16, R_BTN = 12, R_INNER = 10;
+    private static final int CONTENT_MAX_DP = 640;
     private TextView chip;
     private LinearLayout markBar;
 
@@ -296,46 +353,121 @@ public class MainActivity extends Activity {
         return g;
     }
 
+    /** Dokunma geri bildirimi: icerigin uzerine dalga (ripple). */
+    private android.graphics.drawable.Drawable ripple(android.graphics.drawable.Drawable content, int radiusDp) {
+        if (Build.VERSION.SDK_INT < 21) return content;
+        android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(dp(radiusDp));
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), content, mask);
+    }
+
+    /** Metinsiz durum noktasi (kayit/bagli etiketi icin). */
+    private android.graphics.drawable.GradientDrawable dot(int color, int sizeDp) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
+        g.setSize(dp(sizeDp), dp(sizeDp));
+        return g;
+    }
+
+    /** Ac/kapa oku: ince cizgiyle cizilmis asagi/yukari ok. */
+    private static final class Chevron extends android.graphics.drawable.Drawable {
+        private final boolean up; private final int size;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        Chevron(boolean up, int color, int size) {
+            this.up = up; this.size = size;
+            p.setColor(color);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(size / 10f);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width(), h = b.height(), cx = b.left + w / 2f, cy = b.top + h / 2f, d = w * 0.22f;
+            android.graphics.Path path = new android.graphics.Path();
+            if (up) { path.moveTo(cx - d * 1.4f, cy + d * 0.7f); path.lineTo(cx, cy - d * 0.7f); path.lineTo(cx + d * 1.4f, cy + d * 0.7f); }
+            else { path.moveTo(cx - d * 1.4f, cy - d * 0.7f); path.lineTo(cx, cy + d * 0.7f); path.lineTo(cx + d * 1.4f, cy - d * 0.7f); }
+            c.drawPath(path, p);
+        }
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+        @Override public void setAlpha(int a) { p.setAlpha(a); }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    /** Genisligi CONTENT_MAX_DP ile sinirli dikey dizilim (tablet/yatay ekranda okunakli satir). */
+    private LinearLayout capped() {
+        final int max = dp(CONTENT_MAX_DP);
+        LinearLayout l = new LinearLayout(this) {
+            @Override protected void onMeasure(int w, int h) {
+                if (android.view.View.MeasureSpec.getSize(w) > max)
+                    w = android.view.View.MeasureSpec.makeMeasureSpec(max, android.view.View.MeasureSpec.EXACTLY);
+                super.onMeasure(w, h);
+            }
+        };
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
     private Button button(String text, android.view.View.OnClickListener l) {
         return button(text, C_BTN, l);
     }
 
+    /** Dolu (renkli) ya da tonlu (C_BTN) buton. Renk anlam tasir: mavi birincil, yesil kayit, kirmizi durdur, amber isaret. */
     private Button button(String text, int color, android.view.View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextColor(0xFFFFFFFF);
-        b.setTextSize(16);
+        b.setTextSize(T_BTN);
         b.setMinHeight(dp(52));
-        b.setPadding(dp(12), dp(10), dp(12), dp(10));
-        b.setBackground(rounded(color, 12, 0));
+        b.setMinimumHeight(dp(52));
+        b.setPadding(dp(S_M), dp(S_S), dp(S_M), dp(S_S));
         b.setStateListAnimator(null);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, dp(5), 0, dp(5));
+        tint(b, color);
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.setMargins(0, dp(S_XS), 0, dp(S_XS));
         b.setLayoutParams(lp);
         b.setOnClickListener(l);
         return b;
     }
 
-    private void tint(Button b, int color) { b.setBackground(rounded(color, 12, 0)); }
+    /** Cerceveli (ikincil/uyari) buton: dolgusuz, renkli kenar ve yazi. */
+    private Button outlined(String text, int color, android.view.View.OnClickListener l) {
+        Button b = button(text, C_BTN, l);
+        b.setTextColor(color == C_SUB ? C_TEXT : color);
+        b.setBackground(ripple(rounded(C_CARD, R_BTN, color == C_SUB ? C_OUTLINE : color), R_BTN));
+        return b;
+    }
+
+    private void tint(Button b, int color) {
+        b.setBackground(ripple(rounded(color, R_BTN, 0), R_BTN));
+        b.setTextColor(color == C_AMBER ? C_ON_AMBER : (color == C_BTN ? C_TEXT : 0xFFFFFFFF));
+    }
 
     private LinearLayout card(LinearLayout parent, String heading) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(12), dp(14), dp(12));
-        c.setBackground(rounded(C_CARD, 14, 0));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, dp(6), 0, dp(6));
+        c.setPadding(dp(S_L), dp(S_M), dp(S_L), dp(S_L));
+        c.setBackground(rounded(C_CARD, R_CARD, 0));
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.setMargins(0, dp(S_S), 0, 0);
         parent.addView(c, lp);
         if (heading != null) {
             TextView h = new TextView(this);
             h.setText(heading);
-            h.setTextSize(17);
+            h.setTextSize(T_SECTION);
             h.setTypeface(Typeface.DEFAULT_BOLD);
             h.setTextColor(C_TEXT);
-            h.setPadding(0, 0, 0, dp(4));
+            h.setPadding(0, dp(S_XS), 0, dp(S_S));
+            if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
             c.addView(h);
         }
         return c;
@@ -344,22 +476,36 @@ public class MainActivity extends Activity {
     private LinearLayout row(LinearLayout parent) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        parent.addView(r);
+        parent.addView(r, matchWrap());
         return r;
     }
 
-    private LinearLayout.LayoutParams weight() {
+    /** Yan yana iki buton icin: aralarinda 8dp bosluk. */
+    private LinearLayout.LayoutParams weight(boolean first) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(dp(3), dp(5), dp(3), dp(5));
+        lp.setMargins(first ? 0 : dp(S_XS), dp(S_XS), first ? dp(S_XS) : 0, dp(S_XS));
         return lp;
     }
 
+    /** Grup etiketi: ustte genis, altta dar bosluk (basliga ait oldugu gruba yapisik). */
     private TextView subLabel(String t) {
         TextView v = new TextView(this);
         v.setText(t);
-        v.setTextSize(13);
+        v.setTextSize(T_LABEL);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
         v.setTextColor(C_SUB);
-        v.setPadding(0, dp(10), 0, dp(2));
+        v.setPadding(0, dp(S_L), 0, dp(S_XS));
+        return v;
+    }
+
+    /** Aciklama notu (grup etiketi degil). */
+    private TextView note(String t) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(T_LABEL);
+        v.setTextColor(C_SUB);
+        v.setLineSpacing(0, 1.15f);
+        v.setPadding(0, dp(S_S), 0, 0);
         return v;
     }
 
@@ -368,9 +514,10 @@ public class MainActivity extends Activity {
         c.setText(t);
         c.setChecked(true);
         c.setTextColor(C_TEXT);
-        c.setTextSize(15);
-        c.setButtonTintList(android.content.res.ColorStateList.valueOf(C_PRIMARY));
-        c.setPadding(dp(4), dp(6), 0, dp(6));
+        c.setTextSize(T_BODY);
+        c.setMinHeight(dp(48));
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(C_PRIMARY_LINE));
+        c.setPadding(dp(S_S), dp(S_XS), 0, dp(S_XS));
         parent.addView(c);
         return c;
     }
@@ -379,22 +526,24 @@ public class MainActivity extends Activity {
     private void updateChip() {
         runOnUiThread(() -> {
             if (chip == null) return;
-            String t; int col;
-            if (logging) { t = gearMode ? "● ŞANZIMAN KAYDI" : "● KAYIT"; col = C_RED; }
-            else if (elm != null) { t = "BAĞLI"; col = C_GREEN; }
-            else { t = "BAĞLI DEĞİL"; col = C_GRAY; }
+            String t; int col, dotCol;
+            if (logging) { t = gearMode ? "ŞANZIMAN KAYDI" : "KAYIT"; col = C_RED; dotCol = 0xFFFFFFFF; }
+            else if (elm != null) { t = "BAĞLI"; col = C_GREEN; dotCol = 0xFFFFFFFF; }
+            else { t = "BAĞLI DEĞİL"; col = C_BTN; dotCol = C_GRAY; }
             chip.setText(t);
-            chip.setTextColor(0xFFFFFFFF);
-            chip.setBackground(rounded(col, 20, 0));
+            chip.setTextColor(col == C_BTN ? C_SUB : 0xFFFFFFFF);
+            chip.setBackground(rounded(col, 20, col == C_BTN ? C_OUTLINE : 0));
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(dot(dotCol, 8), null, null, null);
+            chip.setContentDescription("Durum: " + t);
         });
     }
 
     /** Kayit basladiginda/bittiginde dugme metinleri, renkleri ve ISARET seridi. Sadece gorunum. */
     private void recordingUi(boolean rec) {
         runOnUiThread(() -> {
-            bLog.setText(rec ? "■  Kaydı durdur" : "Kaydı başlat");
+            bLog.setText(rec ? "Kaydı durdur" : "Kaydı başlat");
             tint(bLog, rec ? C_RED : C_GREEN);
-            bGearLog.setText(rec ? "■  Kaydı durdur" : GEAR_BTN);
+            bGearLog.setText(rec ? "Kaydı durdur" : GEAR_BTN);
             tint(bGearLog, rec ? C_RED : C_BTN);
             if (markBar != null) markBar.setVisibility(rec ? android.view.View.VISIBLE : android.view.View.GONE);
             updateChip();

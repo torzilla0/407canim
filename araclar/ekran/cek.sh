@@ -25,7 +25,7 @@ start;                shot 01_ana_ust
 scroll;               shot 02_ana_orta
 scroll;               shot 03_ana_alt
 tap_text "Gelişmiş";  sleep 1; scroll; shot 04_gelismis_acik
-start; tap_text "Rehberli senaryo"; shot 05_rehber_secimi
+start; scroll; scroll; tap_text "Rehberli senaryo"; shot 05_rehber_secimi
 adb shell input keyevent 4
 
 # Buyuk yazi (erisilebilirlik): font 1.3
